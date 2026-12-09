@@ -1,0 +1,162 @@
+/* Moldura do app: marca, usuário, saudação, notificações, busca global, selo de modo e menu do usuário. */
+import { $, esc } from '../core/dom.js';
+import { todayIso } from '../core/dates.js';
+import { userInitials } from '../core/format.js';
+import { api } from '../data/api.js';
+import { isServer, runtime, state } from '../data/state.js';
+import { ACCESS_LABELS } from '../domain/catalog.js';
+import { activeAlerts, alertAgo, findClient } from '../domain/events.js';
+import { monthlyLimit, returnStats, sentThisMonth, messageDispatches } from '../domain/metrics.js';
+import { currentBrand, currentLogo, currentUser, owned, us } from '../domain/session.js';
+import { switchView } from '../ui/nav.js';
+import { toast, toastError } from '../ui/toast.js';
+import { logout } from './auth.js';
+import { renderClients } from './clients.js';
+import { renderInventory } from './inventory.js';
+import { openUserModal } from './users.js';
+
+function brandMarkup() {
+  const logo = currentLogo();
+  return logo ? `<img src="${esc(logo)}" alt="Logotipo" />` : '<svg class="icon"><use href="#i-eye"></use></svg>';
+}
+export function applyBrand() {
+  const name = currentBrand();
+  const parts = name.trim().split(/\s+/);
+  const last = parts.pop() || 'ÓticaFlow';
+  const rest = parts.join(' ');
+  $('#brandMark').innerHTML = brandMarkup();
+  $('#brandWordmark').innerHTML = `${esc(rest)}${rest ? ' ' : ''}<span>${esc(last)}</span>`;
+  $('#brandCrumb').textContent = name;
+  $('#couponBrand').textContent = name;
+  $('#previewMark').innerHTML = brandMarkup();
+  $('#previewName').textContent = name;
+  document.title = `${name} — Gestão inteligente para óticas`;
+  if ($('#phoneTitle')) $('#phoneTitle').textContent = name;
+}
+function greetingForHour(hour) {
+  if (hour >= 5 && hour < 12) return 'Bom dia';
+  if (hour >= 12 && hour < 18) return 'Boa tarde';
+  return 'Boa noite';
+}
+export function updateGreeting() {
+  const first = String(currentUser().name || '').trim().split(/\s+/)[0] || 'usuário';
+  const g = $('#greetingText'); if (g) g.textContent = greetingForHour(new Date().getHours());
+  const n = $('#greetingName'); if (n) n.textContent = first;
+}
+export function applyUser() {
+  const u = currentUser();
+  const ini = userInitials(u.name);
+  ['sideUserAvatar', 'topUserAvatar'].forEach((id) => { const el = $('#' + id); if (el) el.textContent = ini; });
+  ['sideUserName', 'topUserName'].forEach((id) => { const el = $('#' + id); if (el) el.textContent = u.name; });
+  const role = $('#sideUserRole'); if (role) role.textContent = u.role || 'Usuário';
+  const unit = $('#topUserUnit'); if (unit) unit.textContent = u.unit || '—';
+  updateGreeting();
+}
+
+/* Selo discreto do modo de dados. */
+export function applyMode() {
+  document.body.classList.toggle('server-mode', isServer());
+  document.body.classList.toggle('demo-mode', !isServer());
+  const badge = $('#modeBadge');
+  if (!badge) return;
+  badge.hidden = false;
+  badge.className = 'mode-badge ' + (isServer() ? 'server' : 'demo');
+  badge.textContent = isServer() ? 'Servidor local • dados salvos no banco' : 'Modo demo (dados salvos neste navegador)';
+  badge.title = isServer() ? 'Conectado ao servidor do ÓticaFlow' : 'Nenhum servidor encontrado: os dados ficam apenas neste navegador.';
+}
+
+/* ---------- Notificações ---------- */
+function notificationItems() {
+  const items = [];
+  const alert = activeAlerts()[0];
+  if (alert) {
+    const c = findClient(alert.clientId);
+    items.push(['i-alert', 'var(--red-soft)', 'var(--red)', `${c?.name || 'Cliente'}: ${alert.message}`, alertAgo(alert)]);
+  }
+  const tIso = todayIso();
+  const sentToday = messageDispatches().filter((d) => d.date === tIso).length;
+  if (sentToday) items.push(['i-refresh', 'var(--primary-soft)', 'var(--primary)', `${sentToday} mensage${sentToday === 1 ? 'm enviada' : 'ns enviadas'} hoje.`, 'hoje']);
+  const confirmed = owned(state.spa).filter((s) => s.status === 'Confirmado' && String(s.date) >= tIso).length;
+  if (confirmed) items.push(['i-sparkles', 'var(--green-soft)', 'var(--green)', `${confirmed} atendimento${confirmed === 1 ? '' : 's'} confirmado${confirmed === 1 ? '' : 's'} na agenda do Spa.`, 'agenda']);
+  const { returned } = returnStats();
+  if (returned) items.push(['i-star', 'var(--amber-soft)', 'var(--amber)', `${returned} cliente${returned === 1 ? ' voltou' : 's voltaram'} à loja após um lembrete.`, 'total']);
+  const used = sentThisMonth(), limit = monthlyLimit();
+  if (used >= limit) items.push(['i-alert', 'var(--red-soft)', 'var(--red)', `Limite mensal de disparos atingido (${used}/${limit}).`, 'este mês']);
+  return items;
+}
+function notificationSignature(items) { return items.map((i) => i[3]).join('|'); }
+export function renderNotifications() {
+  const items = notificationItems();
+  $('#notifList').innerHTML = items.map(([icon, bg, color, text, time]) => `<div class="notif-item"><span class="notif-icon" style="background:${bg};color:${color}"><svg class="icon"><use href="#${icon}"></use></svg></span><div><p>${esc(text)}</p><small>${esc(time)}</small></div></div>`).join('') || '<div style="padding:10px;color:var(--muted-2);font-size:11px">Nenhuma novidade por enquanto.</div>';
+  const dot = $('.notif-dot');
+  const unread = items.length > 0 && notificationSignature(items) !== (us().notifReadSig || '');
+  if (dot) dot.style.display = unread ? '' : 'none';
+  $('#notifBtn')?.setAttribute('aria-label', unread ? 'Notificações (há novidades)' : 'Notificações');
+}
+async function markNotificationsRead() {
+  try { await api.settings.update({ notifReadSig: notificationSignature(notificationItems()) }); } catch (err) { toastError(err); return; }
+  renderNotifications();
+  toast('Notificações marcadas como lidas', 'info');
+}
+
+/* Busca global: clientes e produtos. */
+function runGlobalSearch(q) {
+  const term = String(q || '').trim().toLowerCase();
+  if (!term) return;
+  const clients = owned(state.clients).filter((c) => [c.name, c.product, c.phone, c.city].some((v) => String(v || '').toLowerCase().includes(term)));
+  const products = owned(state.products).filter((p) => [p.name, p.sku, p.description, p.category].some((v) => String(v || '').toLowerCase().includes(term)));
+  const goProducts = () => { $('#productSearch').value = q; switchView('inventory'); renderInventory(); };
+  if (clients.length) {
+    $('#clientSearch').value = q; switchView('clients'); renderClients();
+    if (products.length) toast(`${clients.length} cliente(s) e ${products.length} produto(s) encontrados.`, 'info', { label: 'Ver produtos', onClick: goProducts });
+  } else if (products.length) {
+    goProducts();
+  } else {
+    toast(`Nada encontrado para "${q}" em clientes ou produtos.`, 'info');
+  }
+}
+
+/* ---------- Menu do usuário (modo servidor: conta, equipe e Sair) ---------- */
+function closeUserMenu() {
+  const menu = $('#userMenu');
+  if (!menu || menu.hidden) return;
+  menu.hidden = true;
+  ['#userMenuBtn', '#sideUserBtn'].forEach((s) => $(s)?.setAttribute('aria-expanded', 'false'));
+}
+function openUserMenu(anchor) {
+  const menu = $('#userMenu');
+  const u = runtime.user || {};
+  $('#userMenuName').textContent = u.name || currentUser().name;
+  $('#userMenuMeta').textContent = `${u.email || ''}${u.access ? ' • ' + (ACCESS_LABELS[u.access] || u.access) : ''}`;
+  $('#userMenuTeam').querySelector('span').textContent = u.access === 'admin' ? 'Usuários e acessos' : 'Minha conta';
+  menu.hidden = false;
+  const r = anchor.getBoundingClientRect();
+  const width = menu.offsetWidth;
+  const left = Math.max(8, Math.min(window.innerWidth - width - 8, r.right - width));
+  const top = r.bottom + 8 + width > window.innerHeight && r.top > 200 ? r.top - menu.offsetHeight - 8 : r.bottom + 8;
+  menu.style.left = `${left}px`;
+  menu.style.top = `${Math.max(8, top)}px`;
+  anchor.setAttribute('aria-expanded', 'true');
+  menu.querySelector('button')?.focus();
+}
+function onUserButton(e) {
+  if (!isServer()) { openUserModal(state.currentUserId); return; }
+  e.stopPropagation();
+  const menu = $('#userMenu');
+  if (!menu.hidden) closeUserMenu(); else openUserMenu(e.currentTarget);
+}
+
+export function bindShell() {
+  $('#notifBtn').addEventListener('click', (e) => { e.stopPropagation(); $('#notifPanel').classList.toggle('open'); });
+  document.addEventListener('click', (e) => {
+    if (!$('#notifPanel').contains(e.target) && !e.target.closest('#notifBtn')) $('#notifPanel').classList.remove('open');
+    if (!e.target.closest('#userMenu')) closeUserMenu();
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { $('#notifPanel').classList.remove('open'); closeUserMenu(); } });
+  window.addEventListener('resize', closeUserMenu);
+  $('#markAllRead').addEventListener('click', markNotificationsRead);
+  $('#globalSearch').addEventListener('keydown', (e) => { if (e.key === 'Enter') runGlobalSearch(e.target.value); });
+  [$('#userMenuBtn'), $('#sideUserBtn')].forEach((btn) => btn?.addEventListener('click', onUserButton));
+  $('#userMenuTeam').addEventListener('click', () => { closeUserMenu(); openUserModal(state.currentUserId); });
+  $('#userMenuLogout').addEventListener('click', () => { closeUserMenu(); logout(); });
+}

@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="ÓticaFlow — motor de recompra, renovação e relacionamento para óticas." />
+  <title>ÓticaFlow — Gestão inteligente para óticas</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232563eb'/%3E%3Cpath d='M5 16s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z' fill='none' stroke='white' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='3.5' fill='white'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="css/integrations.css" />
+</head>
+<body class="booting">
+
+<!-- ======================= SVG ICON SPRITE ======================= -->
+<svg class="svg-sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7l9-5Z"/><path d="m3 7 9 5 9-5M12 12v10"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></symbol>
+  <symbol id="i-message" viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5z"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.7 18-8-14a2 2 0 0 0-3.4 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+  <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3L12 3Z"/><path d="M5 3v4M19 17v4M3 5h4M17 19h4"/></symbol>
+  <symbol id="i-gift" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M5 12v7a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7"/><path d="M12 8H7.5a2.5 2.5 0 1 1 0-5C11 3 12 8 12 8Z"/><path d="M12 8h4.5a2.5 2.5 0 1 0 0-5C13 3 12 8 12 8Z"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 5-6"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.2a2 2 0 0 1 2.1-.5c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2Z"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="i-trending" viewBox="0 0 24 24"><path d="m3 17 6-6 4 4 8-8"/><path d="M15 7h6v6"/></symbol>
+  <symbol id="i-arrow-up-right" viewBox="0 0 24 24"><path d="M7 17 17 7M7 7h10v10"/></symbol>
+  <symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+  <symbol id="i-whatsapp" viewBox="0 0 24 24"><path d="M3.5 20.5 4.8 16A8.5 8.5 0 1 1 8 19.2Z"/><path d="M9 8.6c0-.4.3-.8.7-.8h.6c.2 0 .4.1.5.3l.7 1.6c.1.2 0 .5-.1.6l-.5.6c.6 1.2 1.6 2.2 2.8 2.8l.6-.5c.2-.1.4-.2.6-.1l1.6.7c.2.1.3.3.3.5v.6c0 .4-.4.7-.8.7A6.5 6.5 0 0 1 9 8.6Z"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4 20-7Z"/><path d="M22 2 11 13"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 24 24"><path d="M22 3H2l8 9.5V19l4 2v-8.5L22 3Z"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8-6.2-3.3-6.2 3.3L7 14.2l-5-4.9 6.9-1L12 2Z"/></symbol>
+  <symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  <symbol id="i-activity" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></symbol>
+  <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.04 1.56V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 8.96 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.56-1.04H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 8.96a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1.04-1.56V3a2 2 0 1 1 4 0v.09A1.7 1.7 0 0 0 15.04 4.6a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9v.04a1.7 1.7 0 0 0 1.56 1.04H21a2 2 0 1 1 0 4h-.09A1.7 1.7 0 0 0 19.4 15Z"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5Z"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></symbol>
+  <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 9 5-5 5 5M12 4v12"/></symbol>
+</svg>
+
+<div class="app-shell">
+
+  <!-- ======================= SIDEBAR ======================= -->
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-mark" id="brandMark"><svg class="icon"><use href="#i-eye"></use></svg></div>
+      <div class="brand-text">
+        <strong id="brandWordmark">Ótica<span>Flow</span></strong>
+        <small>Inteligência para óticas</small>
+      </div>
+    </div>
+
+    <div class="side-label">GESTÃO</div>
+    <nav class="side-nav">
+      <button class="nav-item active" data-view="dashboard"><svg class="icon"><use href="#i-grid"></use></svg><span>Visão geral</span></button>
+      <button class="nav-item" data-view="clients"><svg class="icon"><use href="#i-users"></use></svg><span>Clientes</span><em class="nav-count" id="navClientsCount">0</em></button>
+      <button class="nav-item" data-view="inventory"><svg class="icon"><use href="#i-box"></use></svg><span>Inventário</span><em class="nav-count" id="navProductsCount">0</em></button>
+      <button class="nav-item" data-view="spa"><svg class="icon"><use href="#i-sparkles"></use></svg><span>Spa dos Óculos</span></button>
+      <button class="nav-item" data-view="referrals"><svg class="icon"><use href="#i-gift"></use></svg><span>Indicações</span></button>
+      <button class="nav-item" data-view="reports"><svg class="icon"><use href="#i-chart"></use></svg><span>Relatórios</span></button>
+      <button class="nav-item" data-view="integrations"><svg class="icon"><use href="#i-link"></use></svg><span>Integrações</span></button>
+      <button class="nav-item" data-view="settings"><svg class="icon"><use href="#i-settings"></use></svg><span>Configurações</span></button>
+    </nav>
+
+    <div class="side-label">AUTOMAÇÕES</div>
+    <nav class="side-nav">
+      <button class="nav-item" data-view="automations"><svg class="icon"><use href="#i-refresh"></use></svg><span>Motor de recompra</span></button>
+      <button class="nav-item" data-view="alerts"><svg class="icon"><use href="#i-alert"></use></svg><span>Alertas de atendimento</span><em class="nav-count danger" id="navAlertsCount">0</em></button>
+    </nav>
+
+    <div class="side-spacer"></div>
+
+    <div class="side-card">
+      <div class="side-card-top"><span class="side-card-icon"><svg class="icon"><use href="#i-zap"></use></svg></span><span class="pill-mini">PRO</span></div>
+      <strong>Tudo rodando sozinho</strong>
+      <p id="sideCardText">—</p>
+      <div class="mini-progress"><span id="sideCardProgress" style="width:0%"></span></div>
+      <small id="sideCardFoot">—</small>
+    </div>
+
+    <span class="mode-badge" id="modeBadge" role="status" hidden></span>
+
+    <button class="side-user" id="sideUserBtn" type="button" title="Conta e usuários" aria-haspopup="true" aria-expanded="false">
+      <div class="avatar avatar-blue" id="sideUserAvatar">AP</div>
+      <div class="side-user-text"><strong id="sideUserName">—</strong><small id="sideUserRole">—</small></div>
+      <svg class="icon icon-sm"><use href="#i-chevron-down"></use></svg>
+    </button>
+  </aside>
+  <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+  <!-- ======================= MAIN ======================= -->
+  <div class="main-wrap">
+
+    <header class="topbar">
+      <button type="button" class="icon-btn menu-btn" id="menuBtn" aria-label="Recolher menu lateral" aria-controls="sidebar" aria-expanded="true"><svg class="icon"><use href="#i-menu"></use></svg></button>
+      <div class="crumb" aria-live="polite"><span id="brandCrumb">ÓticaFlow</span> <span>/</span> <strong id="crumb">Visão geral</strong></div>
+      <div class="top-actions">
+        <label class="searchbox"><svg class="icon"><use href="#i-search"></use></svg><input type="search" id="globalSearch" placeholder="Buscar cliente, produto..." aria-label="Buscar cliente ou produto" autocomplete="off" /></label>
+        <button class="icon-btn bell-btn" id="notifBtn" aria-label="Notificações"><svg class="icon"><use href="#i-bell"></use></svg><span class="notif-dot"></span></button>
+        <div class="notif-panel" id="notifPanel">
+          <div class="notif-head"><strong>Notificações</strong><button class="link-btn" id="markAllRead">Marcar como lidas</button></div>
+          <div id="notifList"></div>
+        </div>
+        <span class="top-divider"></span>
+        <button class="top-user" id="userMenuBtn" type="button" title="Conta e usuários" aria-haspopup="true" aria-expanded="false"><div class="avatar avatar-blue" id="topUserAvatar">AP</div><div><strong id="topUserName">—</strong><small id="topUserUnit">—</small></div></button>
+      </div>
+    </header>
+
+    <main class="content">
+
+      <!-- ======== VIEW: DASHBOARD ======== -->
+      <section class="view active" id="view-dashboard">
+        <div class="page-head">
+          <div>
+            <span class="eyebrow" id="todayLabel"></span>
+            <h1><span id="greetingText">Bom dia</span>, <span id="greetingName">Ana</span> <span class="wave">👋</span></h1>
+            <p>Sua ótica está faturando mesmo depois do cliente sair da loja.</p>
+          </div>
+          <div class="head-actions">
+            <button class="btn btn-ghost" data-goto="automations">Ver automações</button>
+            <button class="btn btn-primary" data-action="new-client"><svg class="icon"><use href="#i-plus"></use></svg> Novo cliente</button>
+          </div>
+        </div>
+
+        <div class="hero">
+          <div class="hero-copy">
+            <span class="hero-tag"><svg class="icon"><use href="#i-zap"></use></svg> RECEITA RECORRENTE</span>
+            <h2>Nunca mais perca um cliente por esquecimento.</h2>
+            <p>O ÓticaFlow avisa na hora certa, agenda o retorno e traz o cliente de volta — no WhatsApp ou por SMS.</p>
+            <div class="hero-actions">
+              <button class="btn btn-white" data-goto="automations">Explorar automações <svg class="icon"><use href="#i-arrow-up-right"></use></svg></button>
+              <button class="btn btn-hero-ghost" data-goto="clients">Ver clientes</button>
+            </div>
+            <div class="hero-proof">
+              <div class="hero-avatars"><span>MC</span><span>RM</span><span>CF</span><span>JP</span></div>
+              <p><strong id="heroRecoveredClients">—</strong> voltaram à loja após um lembrete</p>
+            </div>
+          </div>
+          <div class="hero-visual">
+            <div class="hero-orbit orbit-1"></div><div class="hero-orbit orbit-2"></div>
+            <img src="assets/hero-glasses.jpg" alt="Óculos de grau em destaque" />
+            <div class="hero-float">
+              <div class="hero-float-icon"><svg class="icon"><use href="#i-message"></use></svg></div>
+              <div><strong id="heroFloatTitle">Lembrete enviado</strong><small id="heroFloatText">—</small></div>
+              <span class="float-check"><svg class="icon"><use href="#i-check"></use></svg></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi card">
+            <div class="kpi-top"><span class="kpi-icon blue"><svg class="icon"><use href="#i-trending"></use></svg></span><span class="kpi-delta up" id="deltaRevenue"><svg class="icon"><use href="#i-arrow-up-right"></use></svg> —</span></div>
+            <span class="kpi-label">Receita recuperada no mês</span>
+            <strong class="kpi-value" id="kpiRecovered">—</strong>
+            <div class="sparkline"><svg viewBox="0 0 120 32" preserveAspectRatio="none"><path d="M0 26 C12 24 16 18 28 20 S44 28 56 18 S72 22 84 12 S102 16 120 4" fill="none" stroke="#2563eb" stroke-width="2.5" stroke-linecap="round"/></svg></div>
+            <span class="kpi-foot" id="footRevenue">—</span>
+          </div>
+          <div class="kpi card">
+            <div class="kpi-top"><span class="kpi-icon cyan"><svg class="icon"><use href="#i-send"></use></svg></span><span class="kpi-delta up" id="deltaSent"><svg class="icon"><use href="#i-arrow-up-right"></use></svg> —</span></div>
+            <span class="kpi-label">Lembretes disparados no mês</span>
+            <strong class="kpi-value" id="kpiSent">—</strong>
+            <div class="sparkline"><svg viewBox="0 0 120 32" preserveAspectRatio="none"><path d="M0 28 C14 22 20 26 32 18 S48 12 60 16 S76 8 88 12 S106 6 120 6" fill="none" stroke="#06b6d4" stroke-width="2.5" stroke-linecap="round"/></svg></div>
+            <span class="kpi-foot" id="footSent">—</span>
+          </div>
+          <div class="kpi card">
+            <div class="kpi-top"><span class="kpi-icon green"><svg class="icon"><use href="#i-target"></use></svg></span><span class="kpi-delta up" id="deltaReturn"><svg class="icon"><use href="#i-arrow-up-right"></use></svg> —</span></div>
+            <span class="kpi-label">Taxa de retorno</span>
+            <strong class="kpi-value" id="kpiReturn">—</strong>
+            <div class="sparkline"><svg viewBox="0 0 120 32" preserveAspectRatio="none"><path d="M0 24 C18 24 24 16 36 18 S52 22 64 14 S80 18 92 10 S108 12 120 8" fill="none" stroke="#10b981" stroke-width="2.5" stroke-linecap="round"/></svg></div>
+            <span class="kpi-foot" id="footReturn">—</span>
+          </div>
+          <div class="kpi card">
+            <div class="kpi-top"><span class="kpi-icon red"><svg class="icon"><use href="#i-alert"></use></svg></span><span class="kpi-delta down">precisa de você</span></div>
+            <span class="kpi-label">Clientes em atenção</span>
+            <strong class="kpi-value" id="kpiRisk">—</strong>
+            <div class="sparkline"><svg viewBox="0 0 120 32" preserveAspectRatio="none"><path d="M0 8 C16 10 22 18 34 14 S50 6 62 16 S78 26 90 20 S106 24 120 26" fill="none" stroke="#ef4444" stroke-width="2.5" stroke-linecap="round"/></svg></div>
+            <span class="kpi-foot" id="footRisk">—</span>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card chart-card">
+            <div class="card-head">
+              <div><h3>Receita recuperada</h3><p id="chartSub">Compras registradas nas últimas 8 semanas</p></div>
+              <div class="segmented" id="chartRange" role="group" aria-label="Período do gráfico"><button type="button" class="active">8 semanas</button><button type="button">30 dias</button></div>
+            </div>
+            <div class="chart-total"><strong id="chartTotal">—</strong><span class="kpi-delta neutral" id="chartDelta">—</span></div>
+            <div class="bars" id="barsChart"></div>
+          </div>
+
+          <div class="card funnel-card">
+            <div class="card-head"><div><h3>Funil de recuperação</h3><p>Do lembrete enviado à compra registrada</p></div><span class="badge badge-info"><svg class="icon"><use href="#i-activity"></use></svg> Ao vivo</span></div>
+            <div class="funnel" id="funnel"></div>
+            <div class="funnel-insight"><span class="insight-icon"><svg class="icon"><use href="#i-info"></use></svg></span><p><strong>Conversão:</strong> compras registradas por lembrete enviado: <b id="funnelInsight">—</b>. A receita só entra quando você registra a compra no histórico do cliente.</p></div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-head"><div><h3>Próximos disparos</h3><p>Agenda automática dos próximos 30 dias</p></div><button class="link-btn" data-goto="automations">Gerenciar <svg class="icon"><use href="#i-chevron-right"></use></svg></button></div>
+            <div class="timeline" id="nextReminders"></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><div><h3>Precisa de atenção agora</h3><p>Clientes que responderam com desconforto</p></div><button class="link-btn danger-text" data-goto="alerts">Ver todos <svg class="icon"><use href="#i-chevron-right"></use></svg></button></div>
+            <div class="alert-mini-list" id="dashAlerts"></div>
+          </div>
+        </div>
+
+        <div class="card carousel-card">
+          <div class="card-head">
+            <div><h3>Vitrine que vende sozinha</h3><p>Produtos em destaque para campanhas e pós-venda</p></div>
+            <div class="carousel-controls">
+              <button class="round-btn" id="carouselPrev" aria-label="Anterior"><svg class="icon"><use href="#i-chevron-left"></use></svg></button>
+              <button class="round-btn" id="carouselNext" aria-label="Próximo"><svg class="icon"><use href="#i-chevron-right"></use></svg></button>
+            </div>
+          </div>
+          <div class="carousel-window"><div class="carousel-track" id="carouselTrack"></div></div>
+          <div class="carousel-dots" id="carouselDots"></div>
+        </div>
+      </section>
+
+      <!-- ======== VIEW: CLIENTS ======== -->
+      <section class="view" id="view-clients">
+        <div class="page-head">
+          <div><span class="eyebrow">BASE DE CLIENTES</span><h1>Clientes</h1><p>Cadastre compras, receitas e acompanhe cada relacionamento.</p></div>
+          <div class="head-actions"><button class="btn btn-ghost" id="exportClients"><svg class="icon"><use href="#i-download"></use></svg> Exportar CSV</button><button class="btn btn-primary" data-action="new-client"><svg class="icon"><use href="#i-plus"></use></svg> Novo cliente</button></div>
+        </div>
+        <div class="mini-stats">
+          <div class="card mini-stat"><span>Total de clientes</span><strong id="statTotal">0</strong><small>base ativa</small></div>
+          <div class="card mini-stat"><span>Com lentes de contato</span><strong id="statLenses">0</strong><small>reposição periódica</small></div>
+          <div class="card mini-stat"><span>Receitas vencendo</span><strong id="statRx">0</strong><small>próximos 30 dias</small></div>
+          <div class="card mini-stat"><span>WhatsApp preferido</span><strong id="statWa">0</strong><small>canal principal</small></div>
+        </div>
+        <div class="card table-card">
+          <div class="table-toolbar">
+            <label class="searchbox in-table"><svg class="icon"><use href="#i-search"></use></svg><input type="search" id="clientSearch" placeholder="Buscar por nome ou produto..." aria-label="Buscar clientes" /></label>
+            <div class="toolbar-right">
+              <label class="select-wrap"><svg class="icon"><use href="#i-filter"></use></svg><select id="clientFilter" aria-label="Filtrar clientes por status"><option value="all">Todos os status</option><option value="attention">Atenção</option><option value="soon">Agendar em breve</option><option value="ok">Em dia</option></select></label>
+              <button class="icon-btn" id="refreshClients" title="Atualizar"><svg class="icon"><use href="#i-refresh"></use></svg></button>
+            </div>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead><tr><th>Cliente</th><th>Produto</th><th>Compra</th><th>Validade da receita</th><th>Próximo lembrete</th><th>Status</th><th></th></tr></thead>
+              <tbody id="clientsBody"></tbody>
+            </table>
+          </div>
+          <div class="table-foot"><span id="tableCount">—</span><span>Clique em um cliente para ver o histórico completo</span></div>
+        </div>
+      </section>
+
+      <!-- ======== VIEW: INVENTORY ======== -->
+      <section class="view" id="view-inventory">
+        <div class="page-head">
+          <div><span class="eyebrow">CATÁLOGO E ESTOQUE</span><h1>Inventário</h1><p>Cadastre produtos com foto, descrição, preço e controle de estoque.</p></div>
+          <div class="head-actions"><button class="btn btn-ghost" id="exportProducts"><svg class="icon"><use href="#i-download"></use></svg> Exportar CSV</button><button class="btn btn-primary" id="newProduct"><svg class="icon"><use href="#i-plus"></use></svg> Novo produto</button></div>
+        </div>
+        <div class="mini-stats">
+          <div class="card mini-stat"><span>Produtos ativos</span><strong id="invTotal">0</strong><small>catálogo disponível</small></div>
+          <div class="card mini-stat"><span>Estoque baixo</span><strong id="invLow">0</strong><small>abaixo do mínimo</small></div>
+          <div class="card mini-stat"><span>Valor em estoque</span><strong id="invValue">R$ 0</strong><small>por custo</small></div>
+          <div class="card mini-stat"><span>Sem foto</span><strong id="invNoPhoto">0</strong><small>completar cadastro</small></div>
+        </div>
+        <div class="card table-card">
+          <div class="table-toolbar">
+            <label class="searchbox in-table"><svg class="icon"><use href="#i-search"></use></svg><input type="search" id="productSearch" placeholder="Buscar por nome, SKU ou descrição..." aria-label="Buscar produtos" /></label>
+            <div class="toolbar-right">
+              <label class="select-wrap"><svg class="icon"><use href="#i-filter"></use></svg><select id="productCategoryFilter" aria-label="Filtrar por categoria"><option value="all">Todas as categorias</option></select></label>
+              <label class="select-wrap"><select id="productStockFilter" aria-label="Filtrar por estoque"><option value="all">Todos</option><option value="low">Estoque baixo</option><option value="active">Ativos</option><option value="inactive">Inativos</option></select></label>
+            </div>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table product-table">
+              <thead><tr><th>Produto</th><th>Categoria</th><th>SKU</th><th>Preço</th><th>Estoque</th><th>Status</th><th></th></tr></thead>
+              <tbody id="inventoryBody"></tbody>
+            </table>
+          </div>
+          <div class="table-foot"><span id="inventoryCount">0 produtos</span><span>Fotos são redimensionadas antes de salvar</span></div>
+        </div>
+      </section>
+
+      <!-- ======== VIEW: AUTOMATIONS ======== -->
+      <section class="view" id="view-automations">
+        <div class="page-head">
+          <div><span class="eyebrow">MOTOR DE RECOMPRA E RENOVAÇÃO</span><h1>Automações</h1><p>Cinco gatilhos trabalhando para trazer receita previsível à sua ótica.</p></div>
+          <div class="head-actions"><span class="badge badge-success"><svg class="icon"><use href="#i-check-circle"></use></svg> <span id="autoStatus">—</span></span><button class="btn btn-primary" data-action="new-client"><svg class="icon"><use href="#i-users"></use></svg> Cadastrar cliente</button></div>
+        </div>
+
+        <div class="automation-grid" id="automationGrid"></div>
+
+        <div class="grid-sim">
+          <div class="card sim-controls">
+            <div class="card-head">
+              <div><h3>Simulador de mensagem</h3><p>Veja exatamente o que o cliente recebe</p></div>
+              <div class="head-btn-group">
+                <button class="icon-btn small" id="editTemplate" title="Editar template selecionado"><svg class="icon"><use href="#i-edit"></use></svg></button>
+                <button class="icon-btn small" id="deleteTemplate" title="Excluir template selecionado"><svg class="icon"><use href="#i-trash"></use></svg></button>
+                <button class="btn btn-soft btn-sm" id="newTemplate"><svg class="icon"><use href="#i-plus"></use></svg> Novo template</button>
+              </div>
+            </div>
+            <label class="field"><span>Template</span><select id="simTemplate"></select></label>
+            <label class="field"><span>Cliente</span><select id="simClient"></select></label>
+            <div class="field"><span>Canal</span><div class="channel-toggle" id="simChannel"><button class="active" data-channel="whatsapp"><svg class="icon"><use href="#i-message"></use></svg> WhatsApp</button><button data-channel="sms"><svg class="icon"><use href="#i-phone"></use></svg> SMS</button></div></div>
+            <div class="sim-note"><svg class="icon"><use href="#i-info"></use></svg><p>No Brasil, WhatsApp. Nos EUA, SMS com link curto. Se o canal escolhido não estiver conectado, o envio usa o outro canal conectado.</p></div>
+            <div class="sim-status" id="simChannelNote" aria-live="polite"></div>
+            <div class="send-actions sim-actions"><button type="button" class="btn btn-wa-ghost" id="simWa"><svg class="icon"><use href="#i-whatsapp"></use></svg> Abrir no WhatsApp</button><button class="btn btn-primary" id="sendTest"><svg class="icon"><use href="#i-send"></use></svg> Enviar teste e registrar</button></div>
+            <small class="sim-wa-hint" id="simWaHint"></small>
+          </div>
+
+          <div class="card sim-phone-card">
+            <div class="phone" id="phoneMock">
+              <div class="phone-notch"></div>
+              <div class="phone-header"><div class="avatar avatar-blue">OF</div><div><strong id="phoneTitle">Ótica Flow</strong><small id="phoneStatus">online</small></div><svg class="icon"><use href="#i-more"></use></svg></div>
+              <div class="phone-screen" id="phoneScreen"></div>
+              <div class="phone-input"><span>Mensagem</span><svg class="icon"><use href="#i-send"></use></svg></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card table-card">
+          <div class="card-head"><div><h3>Histórico de disparos</h3><p>Últimas mensagens enviadas automaticamente</p></div><span class="badge badge-info" id="dispatchCount">—</span></div>
+          <div class="table-scroll"><table class="data-table"><thead><tr><th>Cliente</th><th>Automação</th><th>Canal</th><th>Quando</th><th>Resultado</th><th>Status</th></tr></thead><tbody id="dispatchBody"></tbody></table></div>
+        </div>
+      </section>
+
+      <!-- ======== VIEW: ALERTS ======== -->
+      <section class="view" id="view-alerts">
+        <div class="page-head">
+          <div><span class="eyebrow">PÓS-VENDA QUE PROTEGE SUA NOTA</span><h1>Alertas de atendimento</h1><p>Desconforto detectado no check-in de 7 dias: ligue antes do cliente reclamar.</p></div>
+          <div class="head-actions"><button class="btn btn-ghost" id="newCheckin"><svg class="icon"><use href="#i-plus"></use></svg> Registrar check-in</button><button class="btn btn-primary" data-action="new-client"><svg class="icon"><use href="#i-plus"></use></svg> Novo cliente</button></div>
+        </div>
+        <div class="mini-stats">
+          <div class="card mini-stat alert-stat"><span>Alertas vermelhos</span><strong id="alertOpenCount">—</strong><small>aguardando ligação</small></div>
+          <div class="card mini-stat"><span>Respondidos</span><strong id="checkinResponded">—</strong><small>check-ins 7 dias</small></div>
+          <div class="card mini-stat"><span>Positivos</span><strong id="checkinPositive">—</strong><small>indicação disparada</small></div>
+          <div class="card mini-stat"><span>Estornos evitados</span><strong id="checkinRefunds">—</strong><small>neste mês</small></div>
+        </div>
+        <h3 class="section-title">Alertas vermelhos <span class="badge badge-danger" id="alertBadge">0</span></h3>
+        <div class="alerts-list" id="alertsList"></div>
+        <h3 class="section-title">Check-ins registrados <span class="badge badge-success" id="positiveBadge">0</span><small class="section-hint">clique para editar</small></h3>
+        <div class="positive-list" id="positiveList"></div>
+      </section>
+
+      <!-- ======== VIEW: SPA ======== -->
+      <section class="view" id="view-spa">
+        <div class="page-head">
+          <div><span class="eyebrow">ATAQUE A CADA 4 OU 6 MESES</span><h1>Spa dos Óculos</h1><p>Um ajuste gratuito que abre portas para a próxima venda.</p></div>
+          <div class="head-actions"><button type="button" class="btn btn-primary" id="inviteSpa"><svg class="icon"><use href="#i-sparkles"></use></svg> Convidar clientes</button></div>
+        </div>
+        <div class="spa-hero card">
+          <div><span class="hero-tag light"><svg class="icon"><use href="#i-sparkles"></use></svg> SERVIÇO GRATUITO</span><h2>O cliente volta para limpar. Sai com um novo óculos.</h2><p>Limpeza ultrassônica, ajuste de hastes e troca de plaquetas. O momento perfeito para oferecer um segundo par, óculos de sol ou atualização de lentes.</p><div class="spa-metrics"><div><strong id="spaMonthCount">—</strong><span>agendamentos no mês</span></div><div><strong id="spaConvRate">—</strong><span>viram uma venda <em id="spaConvSub"></em></span></div><div><strong id="spaRevenue">—</strong><span>vendas registradas no mês</span></div></div><p class="paused-note" id="spaPausedNote" hidden>Spa dos Óculos pausado: convites e lembretes de Spa estão suspensos.</p></div>
+          <img src="assets/display.jpg" alt="Óculos em display de ótica" />
+        </div>
+        <div class="grid-spa">
+          <div class="card">
+            <div class="card-head"><div><h3>Próximos atendimentos</h3><p>Clique em um dia ou em um horário para gerenciar</p></div><button class="link-btn" id="addSpaSlot"><svg class="icon"><use href="#i-plus"></use></svg> Novo horário</button></div>
+            <div class="week-strip" id="weekStrip"></div>
+            <div class="spa-list" id="spaList"></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><div><h3>Checklist do atendimento</h3><p>Guia em três passos</p></div></div>
+            <div class="service-list">
+              <div class="service-item"><span class="service-num">1</span><div><strong>Limpeza ultrassônica</strong><p>Remove sujeira e resíduos das hastes e lentes em 3 minutos.</p></div></div>
+              <div class="service-item"><span class="service-num">2</span><div><strong>Ajuste de hastes e parafusos</strong><p>Corrige óculos tortos e aperta parafusos frouxos sem custo.</p></div></div>
+              <div class="service-item"><span class="service-num">3</span><div><strong>Troca de plaquetas</strong><p>Plaquetas novas melhoram o conforto na hora da venda.</p></div></div>
+            </div>
+            <div class="offers-head"><h4>Ofertas sugeridas</h4><button class="btn btn-soft btn-sm" id="newOffer"><svg class="icon"><use href="#i-plus"></use></svg> Nova oferta</button></div>
+            <div class="offers-list" id="offersList"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ======== VIEW: REFERRALS ======== -->
+      <section class="view" id="view-referrals">
+        <div class="page-head">
+          <div><span class="eyebrow">CRESCIMENTO ORGÂNICO</span><h1>Indicações</h1><p>Quem está feliz, indica. O sistema pede no momento certo.</p></div>
+          <div class="head-actions"><button class="btn btn-ghost" id="newReferral"><svg class="icon"><use href="#i-plus"></use></svg> Nova indicação</button><button class="btn btn-primary" id="copyReferralLink"><svg class="icon"><use href="#i-link"></use></svg> Copiar link da campanha</button></div>
+        </div>
+        <p class="paused-note" id="referralPausedNote" hidden>Gatilho de indicação pausado: cupom, link da campanha e avaliação no Google estão bloqueados.</p>
+        <div class="referral-grid">
+          <div class="card coupon-card">
+            <div class="coupon-top"><span class="badge badge-purple"><svg class="icon"><use href="#i-gift"></use></svg> CUPOM DE INDICAÇÃO</span><span class="coupon-brand" id="couponBrand">ÓticaFlow</span></div>
+            <h2>Traga um amigo,<br />vocês dois ganham.</h2>
+            <p>Vale R$ 80 de desconto na primeira compra do seu indicado — e R$ 80 para você na próxima.</p>
+            <div class="coupon-code"><span id="couponCode">—</span><button class="btn btn-white btn-sm" id="copyCoupon"><svg class="icon"><use href="#i-copy"></use></svg> Copiar</button></div>
+            <div class="coupon-foot"><span id="couponValidity">—</span><span>Uso único por cliente</span></div>
+          </div>
+          <div class="card google-card">
+            <div class="card-head"><div><h3>Google Business</h3><p>Avaliações da loja</p></div><span class="badge badge-neutral" id="googleBadge">—</span></div>
+            <div id="googleBody"></div>
+            <button type="button" class="btn btn-soft btn-block" id="googleLink"><svg class="icon"><use href="#i-star"></use></svg> Abrir link de avaliação</button>
+            <p class="card-note" id="googleNote">—</p>
+          </div>
+        </div>
+        <div class="card table-card">
+          <div class="card-head"><div><h3>Indicações recentes</h3><p>Cupons resgatados e novos clientes conquistados</p></div><span class="badge badge-success" id="referralCount">—</span></div>
+          <div class="table-scroll"><table class="data-table"><thead><tr><th>Quem indicou</th><th>Amigo indicado</th><th>Data</th><th>Status</th><th>Receita gerada</th><th scope="col"><span class="visually-hidden">Ações</span></th></tr></thead><tbody id="referralBody"></tbody></table></div>
+        </div>
+      </section>
+
+      <!-- ======== VIEW: REPORTS ======== -->
+      <section class="view" id="view-reports">
+        <div class="page-head">
+          <div><span class="eyebrow">RESULTADOS</span><h1>Relatórios</h1><p>Receita recuperada, canais e produtos que mais convertem.</p></div>
+          <div class="head-actions"><button class="btn btn-ghost" id="downloadReport"><svg class="icon"><use href="#i-download"></use></svg> Baixar relatório</button></div>
+        </div>
+        <div class="mini-stats">
+          <div class="card mini-stat"><span>Receita recuperada</span><strong id="reportRevenue">—</strong><small id="reportRevenueDelta">—</small></div>
+          <div class="card mini-stat"><span>Clientes reativados</span><strong id="reportReturned">—</strong><small id="reportReturnedSub">—</small></div>
+          <div class="card mini-stat"><span>Ticket médio</span><strong id="reportTicket">—</strong><small id="reportTicketSub">—</small></div>
+          <div class="card mini-stat"><span>Ofertas ativas</span><strong id="reportOffers">—</strong><small>no catálogo de cupons</small></div>
+        </div>
+        <div class="grid-2">
+          <div class="card chart-card">
+            <div class="card-head"><div><h3>Evolução da receita</h3><p>Receita recuperada por semana</p></div></div>
+            <div class="area-chart" id="areaChart"></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><div><h3>Canais de disparo</h3><p>Onde o cliente mais responde</p></div></div>
+            <div class="donut-wrap"><div class="donut" id="channelDonut"><div class="donut-hole"><strong id="donutTotal">0</strong><span>disparos</span></div></div><div class="donut-legend"><div><span class="dot wa"></span> WhatsApp <b id="donutWa">0%</b></div><div><span class="dot sms"></span> SMS <b id="donutSms">0%</b></div></div></div>
+          </div>
+        </div>
+        <div class="card table-card">
+          <div class="card-head"><div><h3>Produtos que mais recuperam</h3><p>Ranking por receita gerada nos lembretes</p></div></div>
+          <div class="table-scroll"><table class="data-table"><thead><tr><th>Produto</th><th>Categoria</th><th>Lembretes</th><th>Conversão</th><th>Receita</th></tr></thead><tbody id="productBody"></tbody></table></div>
+        </div>
+      </section>
+
+      <!-- ======== VIEW: SETTINGS ======== -->
+      <section class="view" id="view-settings">
+        <div class="page-head">
+          <div><span class="eyebrow">PERSONALIZAÇÃO</span><h1>Configurações</h1><p>Deixe o ÓticaFlow com a cara da sua ótica.</p></div>
+          <div class="head-actions"><button class="btn btn-primary" id="saveBrand"><svg class="icon"><use href="#i-check"></use></svg> Salvar alterações</button></div>
+        </div>
+        <div class="settings-grid">
+          <div class="card settings-card">
+            <div class="card-head"><div><h3>Identidade visual</h3><p>Nome e logotipo exibidos no sistema e nas mensagens</p></div></div>
+            <div class="brand-preview">
+              <div class="brand-preview-mark" id="previewMark"><svg class="icon"><use href="#i-eye"></use></svg></div>
+              <div><strong id="previewName">ÓticaFlow</strong><small>Inteligência para óticas</small></div>
+            </div>
+            <label class="field"><span>Nome da ótica / clínica</span><input id="brandNameInput" placeholder="Ex.: Ótica Visão Clara" maxlength="40" /></label>
+            <div class="field">
+              <span>Logotipo</span>
+              <label class="logo-upload" for="logoInput">
+                <input type="file" id="logoInput" accept="image/*" class="visually-hidden" aria-label="Selecionar logotipo" />
+                <div class="logo-upload-preview" id="logoPreviewWrap"><svg class="icon"><use href="#i-upload"></use></svg></div>
+                <div><strong>Clique para importar sua logo</strong><small>PNG ou JPG — redimensionado automaticamente para 128 × 128 px</small></div>
+              </label>
+              <button class="link-btn" id="removeLogo" type="button">Remover logotipo e voltar ao ícone padrão</button>
+            </div>
+          </div>
+          <div class="card settings-card" id="integrationSummaryCard">
+            <div class="card-head"><div><h3>Canais e integrações</h3><p>Status de cada canal usado pelos envios</p></div><button type="button" class="btn btn-primary btn-sm" id="manageIntegrations"><svg class="icon"><use href="#i-link"></use></svg> Gerenciar integrações</button></div>
+            <div class="integration-list" id="integrationSummary"></div>
+            <div class="sim-note" style="margin:16px 22px 0"><svg class="icon"><use href="#i-info"></use></svg><p id="integrationSummaryNote">—</p></div>
+          </div>
+          <div class="card settings-card">
+            <div class="card-head"><div><h3>Parâmetros dos indicadores</h3><p>Baselines usados nos deltas e no limite mensal</p></div></div>
+            <div class="form-grid">
+              <label class="field"><span>Receita do período anterior (R$)</span><input type="number" id="setRevenuePrevious" min="0" step="0.01" /></label>
+              <label class="field"><span>Disparos do período anterior</span><input type="number" id="setSentPrevious" min="0" step="1" /></label>
+              <label class="field"><span>Taxa de retorno anterior (%)</span><input type="number" id="setReturnPrevious" min="0" max="100" step="0.1" /></label>
+              <label class="field"><span>Limite de disparos do mês</span><input type="number" id="setMonthlyLimit" min="1" step="1" /></label>
+            </div>
+            <p class="limit-info" id="limitInfo" aria-live="polite"></p>
+            <div class="modal-foot"><button type="button" class="btn btn-primary" id="saveMetricsBtn"><svg class="icon"><use href="#i-check"></use></svg> Salvar parâmetros</button></div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<!-- ======================= MODALS ======================= -->
+<div class="modal-backdrop" id="modalBackdrop">
+  <div class="modal" id="clientModal" role="dialog" aria-modal="true" aria-labelledby="clientModalTitle">
+    <div class="modal-head"><div><span class="eyebrow">CADASTRO</span><h2 id="clientModalTitle">Novo cliente</h2><p>O sistema calcula os lembretes automaticamente.</p></div><button class="icon-btn" data-close-modal aria-label="Fechar janela"><svg class="icon"><use href="#i-x"></use></svg></button></div>
+    <form id="clientForm" class="modal-body">
+      <div class="form-grid">
+        <label class="field"><span>Nome completo *</span><input name="name" required placeholder="Ex.: Mariana Costa" /></label>
+        <label class="field"><span>Telefone com DDD *</span><input name="phone" required placeholder="(11) 98877-1234" /></label>
+        <label class="field"><span>Cidade / UF</span><input name="city" placeholder="São Paulo, SP" /></label>
+        <label class="field"><span>Canal preferido</span><select name="channel"><option value="whatsapp">WhatsApp</option><option value="sms">SMS</option></select></label>
+        <label class="field"><span>Tipo de compra</span><select name="type"><option value="Lentes de contato">Lentes de contato</option><option value="Óculos de grau">Óculos de grau</option><option value="Óculos de sol">Óculos de sol</option></select></label>
+        <label class="field"><span>Produto (do Inventário) *</span><select name="productId" id="clientProductSelect" required></select></label>
+        <label class="field"><span>Data da compra</span><input type="date" name="purchaseDate" required /></label>
+        <label class="field"><span>Validade da receita</span><input type="date" name="rxExpiry" required /></label>
+        <label class="field"><span>Fim do ciclo das lentes</span><input type="date" name="lensEnd" placeholder="Só para lentes de contato" /><small class="field-hint" id="lensEndHint" hidden></small></label>
+        <label class="field"><span>Entrega / retirada</span><input type="date" name="deliveryDate" /></label>
+      </div>
+      <div class="form-preview"><svg class="icon"><use href="#i-zap"></use></svg><p>Com essas datas, o primeiro lembrete será disparado <strong>30 dias antes</strong> do vencimento, e o check-in <strong>7 dias após</strong> a entrega.</p></div>
+      <div class="modal-foot"><button type="button" class="btn btn-ghost" data-close-modal>Cancelar</button><button type="submit" class="btn btn-primary" id="clientSubmit"><svg class="icon"><use href="#i-check"></use></svg> Cadastrar cliente</button></div>
+    </form>
+  </div>
+
+  <div class="modal" id="detailModal" role="dialog" aria-modal="true" aria-labelledby="detailName">
+    <div class="modal-head"><div><span class="eyebrow">HISTÓRICO DO CLIENTE</span><h2 id="detailName">Cliente</h2><p id="detailSub">—</p></div><button class="icon-btn" data-close-modal aria-label="Fechar janela"><svg class="icon"><use href="#i-x"></use></svg></button></div>
+    <div class="modal-body">
+      <div class="detail-grid" id="detailGrid"></div>
+      <h3 class="section-title">Linha do tempo</h3>
+      <div class="timeline detail-timeline" id="detailTimeline"></div>
+      <div class="modal-foot modal-foot-split"><div><button class="btn btn-ghost danger" id="detailDelete"><svg class="icon"><use href="#i-trash"></use></svg> Excluir</button><button class="btn btn-ghost" id="detailEdit"><svg class="icon"><use href="#i-edit"></use></svg> Editar cadastro</button><button type="button" class="btn btn-ghost" id="detailReturn"><svg class="icon"><use href="#i-check-circle"></use></svg> Marcar retorno</button><button type="button" class="btn btn-ghost" id="detailPurchase"><svg class="icon"><use href="#i-trending"></use></svg> Registrar compra</button></div><div class="detail-send"><div class="send-actions"><button type="button" class="btn btn-wa-ghost" id="detailWa"><svg class="icon"><use href="#i-whatsapp"></use></svg> Abrir no WhatsApp</button><button type="button" class="btn btn-primary" id="detailSend"><svg class="icon"><use href="#i-send"></use></svg> Enviar lembrete agora</button></div><small id="detailChannelNote" aria-live="polite"></small></div></div>
+    </div>
+  </div>
+
+  <div class="modal" id="productModal" role="dialog" aria-modal="true" aria-labelledby="productModalTitle">
+    <div class="modal-head"><div><span class="eyebrow">INVENTÁRIO</span><h2 id="productModalTitle">Novo produto</h2><p>Preencha os dados que aparecerão no catálogo e nas mensagens.</p></div><button class="icon-btn" data-close-modal aria-label="Fechar"><svg class="icon"><use href="#i-x"></use></svg></button></div>
+    <form id="productForm" class="modal-body">
+      <div class="product-form-layout">
+        <div class="photo-field">
+          <div class="photo-preview" id="productPhotoPreview"><svg class="icon"><use href="#i-box"></use></svg></div>
+          <label class="btn btn-ghost photo-upload"><svg class="icon"><use href="#i-upload"></use></svg> Escolher foto<input type="file" id="productPhoto" accept="image/*" class="visually-hidden" aria-label="Selecionar foto do produto" /></label>
+          <button type="button" class="btn btn-ghost" id="removeProductPhoto">Remover foto</button>
+          <small>JPG/PNG até 10 MB. Reduzimos para 480 px automaticamente.</small>
+        </div>
+        <div class="form-grid">
+          <label class="field"><span>Nome do produto *</span><input name="name" required maxlength="80" placeholder="Ex.: Acuvue Oasys 6 meses" /></label>
+          <label class="field"><span>SKU / código</span><input name="sku" maxlength="40" placeholder="Ex.: LC-ACUVUE-OASYS-6" /></label>
+          <label class="field"><span>Categoria *</span><select name="category" id="productCategorySelect" required></select></label>
+          <label class="field"><span>Preço de venda (R$)</span><input name="price" type="number" min="0" step="0.01" placeholder="189,90" /></label>
+          <label class="field"><span>Custo (R$)</span><input name="cost" type="number" min="0" step="0.01" placeholder="112,00" /></label>
+          <label class="field"><span>Quantidade em estoque</span><input name="stock" type="number" min="0" step="1" value="0" /></label>
+          <label class="field"><span>Estoque mínimo</span><input name="minStock" type="number" min="0" step="1" value="5" /></label>
+          <label class="field checkbox-field"><input type="checkbox" name="active" checked /><span>Produto ativo no catálogo</span></label>
+          <label class="field" style="grid-column:1/-1"><span>Descrição</span><textarea name="description" rows="3" maxlength="600" placeholder="Características, indicação, cuidados..."></textarea></label>
+        </div>
+      </div>
+      <div class="modal-foot"><button type="button" class="btn btn-ghost" data-close-modal>Cancelar</button><button type="submit" class="btn btn-primary"><svg class="icon"><use href="#i-check"></use></svg> Salvar produto</button></div>
+    </form>
+  </div>
+
+  <div class="modal" id="checkinModal" role="dialog" aria-modal="true" aria-labelledby="checkinModalTitle">
+    <div class="modal-head"><div><span class="eyebrow">CHECK-IN DE ADAPTAÇÃO</span><h2 id="checkinModalTitle">Registrar check-in</h2><p>Registre a resposta do cliente e o valor evitado.</p></div><button class="icon-btn" data-close-modal aria-label="Fechar janela"><svg class="icon"><use href="#i-x"></use></svg></button></div>
+    <form id="checkinForm" class="modal-body">
+      <div class="form-grid">
+        <label class="field"><span>Cliente *</span><select name="clientId" id="checkinClientSelect" required></select></label>
+        <label class="field"><span>Sentimento</span><select name="sentiment"><option value="positive">Positivo</option><option value="negative">Negativo</option></select></label>
+        <label class="field"><span>Estorno evitado (R$)</span><input name="value" type="number" min="0" step="0.01" /></label>
+        <label class="field"><span>Data</span><input name="date" type="date" /></label>
+        <label class="field" style="grid-column:1/-1"><span>Observação</span><textarea name="note" rows="2"></textarea></label>
+      </div>
+      <div class="modal-foot modal-foot-split"><div><button type="button" class="btn btn-ghost danger" id="deleteCheckin"><svg class="icon"><use href="#i-trash"></use></svg> Excluir</button></div><button type="submit" class="btn btn-primary"><svg class="icon"><use href="#i-check"></use></svg> Salvar check-in</button></div>
+    </form>
+  </div>
+
+  <div class="modal" id="referralModal" role="dialog" aria-modal="true" aria-labelledby="referralModalTitle">
+    <div class="modal-head"><div><span class="eyebrow">INDICAÇÕES</span><h2 id="referralModalTitle">Nova indicação</h2><p>Cadastre quem indicou e o cliente conquistado.</p></div><button class="icon-btn" data-close-modal aria-label="Fechar janela"><svg class="icon"><use href="#i-x"></use></svg></button></div>
+    <form id="referralForm" class="modal-body">
+      <div class="form-grid">
+        <label class="field"><span>Quem indicou *</span><select name="clientId" id="referralClientSelect" required></select></label>
+        <label class="field"><span>Amigo indicado (nome) *</span><input name="friend" required placeholder="Pessoa nova: digite o nome" /></label>
+        <label class="field"><span>…ou amigo que já é cliente</span><select name="friendClientId" id="referralFriendSelect"></select></label>
+        <label class="field"><span>Data</span><input name="date" type="date" /></label>
+        <label class="field"><span>Status</span><select name="status"><option>Cupom enviado</option><option>Resgatado</option></select></label>
+        <label class="field"><span>Receita gerada (R$)</span><input name="value" type="number" min="0" step="0.01" /></label>
+      </div>
+      <div class="modal-foot modal-foot-split"><div><button type="button" class="btn btn-ghost danger" id="deleteReferral"><svg class="icon"><use href="#i-trash"></use></svg> Excluir</button></div><button type="submit" class="btn btn-primary"><svg class="icon"><use href="#i-check"></use></svg> Salvar indicação</button></div>
+    </form>
+  </div>
+
+  <div class="modal" id="onboardModal" role="dialog" aria-modal="true" aria-labelledby="onboardModalTitle">
+    <div class="modal-head"><div><span class="eyebrow">PRIMEIRO ACESSO</span><h2 id="onboardModalTitle">Bem-vindo ao ÓticaFlow</h2><p id="onboardSub">Crie seu perfil para personalizar o sistema. Você poderá cadastrar outros usuários depois.</p></div></div>
+    <form id="onboardForm" class="modal-body">
+      <div class="form-grid">
+        <label class="field"><span>Seu nome *</span><input name="name" required placeholder="Ex.: Ana Prado" /></label>
+        <label class="field"><span>Cargo</span><input name="role" placeholder="Ex.: Gerente da ótica" /></label>
+        <label class="field"><span>Unidade *</span><input name="unit" required placeholder="Ex.: Unidade Jardins" /></label>
+        <label class="field"><span>E-mail<em class="server-only"> *</em></span><input name="email" type="email" autocomplete="username" placeholder="voce@otica.com.br" /></label>
+        <label class="field server-only"><span>Nome da ótica *</span><input name="shopName" placeholder="Ex.: Ótica Jardins" autocomplete="organization" /></label>
+        <span class="server-only form-spacer" aria-hidden="true"></span>
+        <label class="field server-only"><span>Senha *</span><input name="password" type="password" minlength="8" autocomplete="new-password" placeholder="Mínimo de 8 caracteres" /></label>
+        <label class="field server-only"><span>Confirme a senha *</span><input name="password2" type="password" minlength="8" autocomplete="new-password" /></label>
+      </div>
+      <p class="form-error" id="onboardError" role="alert" hidden></p>
+      <div class="modal-foot"><button type="submit" class="btn btn-primary" id="onboardSubmit"><svg class="icon"><use href="#i-check"></use></svg> Começar a usar</button></div>
+    </form>
+  </div>
+
+  <div class="modal" id="userModal" role="dialog" aria-modal="true" aria-labelledby="userModalTitle">
+    <div class="modal-head"><div><span class="eyebrow">EQUIPE</span><h2 id="userModalTitle">Usuários e unidades</h2><p id="userModalSub">Cadastre usuários, defina cargos e alterne o perfil ativo.</p></div><button class="icon-btn" data-close-modal aria-label="Fechar janela"><svg class="icon"><use href="#i-x"></use></svg></button></div>
+    <div class="modal-body">
+      <div class="users-toolbar"><strong id="usersCount">0 usuários</strong><button class="btn btn-soft btn-sm" id="addUserBtn"><svg class="icon"><use href="#i-plus"></use></svg> Novo usuário</button></div>
+      <div class="users-list" id="usersList"></div>
+      <h3 class="section-title" id="userFormTitle">Editar usuário</h3>
+      <form id="userForm" class="form-grid">
+        <label class="field"><span>Nome *</span><input name="name" required /></label>
+        <label class="field"><span>Cargo</span><input name="role" placeholder="Gerente da ótica" /></label>
+        <label class="field"><span>Unidade *</span><input name="unit" required /></label>
+        <label class="field"><span>E-mail</span><input name="email" type="email" autocomplete="off" /></label>
+        <label class="field server-only"><span>Senha</span><input name="password" type="password" minlength="8" autocomplete="new-password" /></label>
+        <label class="field server-only"><span>Nível de acesso</span><select name="access"><option value="atendente">Atendente</option><option value="gerente">Gerente</option><option value="admin">Administrador</option></select></label>
+      </form>
+      <p class="form-hint" id="userFormNote" hidden></p>
+      <div class="modal-foot modal-foot-split"><div><button type="button" class="btn btn-ghost danger" id="deleteUser"><svg class="icon"><use href="#i-trash"></use></svg> Excluir</button><button type="button" class="btn btn-ghost" id="activateUser"><svg class="icon"><use href="#i-check-circle"></use></svg> Ativar este perfil</button></div><button type="button" class="btn btn-primary" id="saveUser"><svg class="icon"><use href="#i-check"></use></svg> Salvar usuário</button></div>
+    </div>
+  </div>
+
+  <div class="modal" id="spaModal" role="dialog" aria-modal="true" aria-labelledby="spaModalTitle">
+    <div class="modal-head"><div><span class="eyebrow">AGENDA DO SPA</span><h2 id="spaModalTitle">Gerenciar atendimento</h2><p>Edite os dados do horário selecionado.</p></div><button class="icon-btn" data-close-modal aria-label="Fechar janela"><svg class="icon"><use href="#i-x"></use></svg></button></div>
+    <form id="spaForm" class="modal-body">
+      <div class="form-grid">
+        <label class="field"><span>Data *</span><input name="date" type="date" required /></label>
+        <label class="field"><span>Horário *</span><input name="time" type="time" required /></label>
+        <label class="field"><span>Cliente *</span><select name="clientId" id="spaClientSelect" required></select></label>
+        <label class="field"><span>Status</span><select name="status"><option>A confirmar</option><option>Confirmado</option><option>Concluído</option></select></label>
+        <label class="field"><span>Venda gerada no atendimento (R$)</span><input name="saleValue" type="number" min="0" step="0.01" placeholder="0,00" /></label>
+        <label class="field" style="grid-column:1/-1"><span>Serviço / observação</span><textarea name="detail" rows="2"></textarea></label>
+      </div>
+      <div class="modal-foot modal-foot-split"><div><button type="button" class="btn btn-ghost danger" id="deleteSpa"><svg class="icon"><use href="#i-trash"></use></svg> Excluir</button><button type="button" class="btn btn-ghost" id="confirmSpa"><svg class="icon"><use href="#i-check-circle"></use></svg> Confirmar</button></div><button type="submit" class="btn btn-primary"><svg class="icon"><use href="#i-check"></use></svg> Salvar horário</button></div>
+    </form>
+  </div>
+
+  <div class="modal" id="offerModal" role="dialog" aria-modal="true" aria-labelledby="offerModalTitle">
+    <div class="modal-head"><div><span class="eyebrow">OFERTAS E CUPONS</span><h2 id="offerModalTitle">Nova oferta</h2><p>Crie uma oferta e gere o cupom para o pós-venda.</p></div><button class="icon-btn" data-close-modal aria-label="Fechar janela"><svg class="icon"><use href="#i-x"></use></svg></button></div>
+    <form id="offerForm" class="modal-body">
+      <div class="form-grid">
+        <label class="field"><span>Produto da oferta (opcional)</span><select name="productId" id="offerProductSelect"></select></label>
+        <label class="field"><span>Título *</span><input name="title" required placeholder="Ex.: Óculos de sol polarizado" /></label>
+        <div class="field"><span>Código do cupom</span><div class="inline-field"><input name="discount" placeholder="SOL15" aria-label="Código do cupom" /><button type="button" class="btn btn-ghost btn-sm" id="generateCoupon">Gerar</button></div></div>
+        <label class="field" style="grid-column:1/-1"><span>Descrição</span><textarea name="description" rows="2" placeholder="Condições e benefícios da oferta"></textarea></label>
+        <label class="field" style="grid-column:1/-1"><span>Imagem (URL ou caminho)</span><input name="image" placeholder="assets/sunglasses.jpg" /></label>
+        <label class="field"><span>Válida até (opcional)</span><input name="validUntil" type="date" /></label>
+        <label class="field checkbox-field"><input type="checkbox" name="active" checked /><span>Oferta ativa</span></label>
+      </div>
+      <div class="modal-foot modal-foot-split"><div><button type="button" class="btn btn-ghost danger" id="deleteOffer"><svg class="icon"><use href="#i-trash"></use></svg> Excluir</button></div><button type="submit" class="btn btn-primary"><svg class="icon"><use href="#i-check"></use></svg> Salvar oferta</button></div>
+    </form>
+  </div>
+
+  <div class="modal" id="purchaseModal" role="dialog" aria-modal="true" aria-labelledby="purchaseModalTitle">
+    <div class="modal-head"><div><span class="eyebrow">CONVERSÃO</span><h2 id="purchaseModalTitle">Registrar compra</h2><p>Cliente: <strong id="purchaseClientName">—</strong>. A receita recuperada só considera compras registradas.</p></div><button class="icon-btn" data-close-modal aria-label="Fechar janela"><svg class="icon"><use href="#i-x"></use></svg></button></div>
+    <form id="purchaseForm" class="modal-body">
+      <div class="form-grid">
+        <label class="field"><span>Valor da compra (R$) *</span><input name="amount" type="number" min="0.01" step="0.01" required placeholder="189,90" /></label>
+        <label class="field"><span>Data</span><input name="date" type="date" /></label>
+        <label class="field"><span>Origem</span><select name="source"><option value="repurchase">Reposição de lentes</option><option value="rx">Renovação de receita</option><option value="spa">Spa dos Óculos</option><option value="referral">Indicação</option><option value="other">Outra</option></select></label>
+        <label class="field"><span>Produto (do Inventário)</span><select name="productId" id="purchaseProductSelect"></select></label>
+        <label class="field"><span>Descrição</span><input name="description" maxlength="80" placeholder="Ex.: 2 caixas" /></label>
+      </div>
+      <div class="modal-foot"><button type="button" class="btn btn-ghost" data-close-modal>Cancelar</button><button type="submit" class="btn btn-primary"><svg class="icon"><use href="#i-check"></use></svg> Registrar compra</button></div>
+    </form>
+  </div>
+
+  <div class="modal" id="templateModal" role="dialog" aria-modal="true" aria-labelledby="templateModalTitle">
+    <div class="modal-head"><div><span class="eyebrow">PERSONALIZAÇÃO DE MENSAGEM</span><h2 id="templateModalTitle">Novo template</h2><p>Use as variáveis para personalizar o disparo por cliente.</p></div><button class="icon-btn" data-close-modal aria-label="Fechar janela"><svg class="icon"><use href="#i-x"></use></svg></button></div>
+    <form id="templateForm" class="modal-body">
+      <div class="form-grid">
+        <label class="field"><span>Nome do template *</span><input name="name" required maxlength="50" placeholder="Ex.: Reposição — promoção de verão" /></label>
+        <label class="field"><span>Automação</span><select name="automation"><option value="reposicao">Reposição de lentes</option><option value="renovacao">Renovação de receita</option><option value="checkin">Check-in 7 dias</option><option value="spa">Spa dos Óculos</option><option value="indicacao">Indicação</option></select></label>
+        <label class="field" style="grid-column:1/-1"><span>Mensagem *</span><textarea name="body" required rows="5" placeholder="Olá, {{nome}}! ..."></textarea></label>
+        <label class="field"><span>Botão 1 — texto</span><input name="link1Label" placeholder="Ex.: Pedir reposição" /></label>
+        <label class="field"><span>Botão 1 — link</span><input name="link1Url" placeholder="oticaflow.com/r/..." /></label>
+        <label class="field"><span>Botão 2 — texto (opcional)</span><input name="link2Label" placeholder="Ex.: Falar com a ótica" /></label>
+        <label class="field"><span>Botão 2 — link (opcional)</span><input name="link2Url" placeholder="oticaflow.com/r/..." /></label>
+      </div>
+      <div class="form-preview"><svg class="icon"><use href="#i-info"></use></svg><p>Variáveis disponíveis: <strong>{{nome}}</strong>, <strong>{{produto}}</strong> e <strong>{{data}}</strong>. Elas são preenchidas automaticamente com os dados do cliente no simulador.</p></div>
+      <div class="modal-foot"><button type="button" class="btn btn-ghost" data-close-modal>Cancelar</button><button type="submit" class="btn btn-primary"><svg class="icon"><use href="#i-check"></use></svg> Salvar template</button></div>
+    </form>
+  </div>
+
+  <div class="modal modal-sm" id="importModal" role="dialog" aria-modal="true" aria-labelledby="importModalTitle">
+    <div class="modal-head"><div><span class="eyebrow">DADOS ANTERIORES</span><h2 id="importModalTitle">Importar dados deste navegador para o servidor</h2><p>Encontramos dados de uso anterior salvos neste navegador: <strong id="importSummary">—</strong>.</p></div><button class="icon-btn" data-close-modal aria-label="Fechar janela"><svg class="icon"><use href="#i-x"></use></svg></button></div>
+    <div class="modal-body">
+      <div class="form-preview"><svg class="icon"><use href="#i-info"></use></svg><p>Os registros são copiados para o banco do servidor e passam a ser vistos por toda a equipe. Nada é apagado deste navegador. Esta pergunta aparece uma única vez.</p></div>
+      <div class="modal-foot"><button type="button" class="btn btn-ghost" data-close-modal>Agora não</button><button type="button" class="btn btn-primary" id="importConfirm"><svg class="icon"><use href="#i-upload"></use></svg> Importar para o servidor</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast-stack" id="toasts" aria-live="polite" aria-atomic="false"></div>
+
+<!-- Menu do usuário (modo servidor) -->
+<div class="user-menu" id="userMenu" role="menu" hidden>
+  <div class="user-menu-head"><strong id="userMenuName">—</strong><small id="userMenuMeta">—</small></div>
+  <button type="button" role="menuitem" id="userMenuTeam"><svg class="icon"><use href="#i-users"></use></svg><span>Usuários e acessos</span></button>
+  <button type="button" role="menuitem" id="userMenuLogout" class="danger"><svg class="icon"><use href="#i-logout"></use></svg><span>Sair</span></button>
+</div>
+
+<!-- Login (modo servidor) -->
+<div class="auth-screen" id="authScreen" hidden>
+  <section class="auth-panel" aria-labelledby="authTitle">
+    <div class="auth-brand"><span class="auth-mark"><svg class="icon"><use href="#i-eye"></use></svg></span><strong>Ótica<span>Flow</span></strong></div>
+    <div class="auth-card">
+      <span class="eyebrow">ACESSO DA EQUIPE</span>
+      <h1 id="authTitle">Entrar no ÓticaFlow</h1>
+      <p class="auth-sub">Use o e-mail e a senha cadastrados para a sua ótica.</p>
+      <form id="loginForm" novalidate>
+        <label class="field"><span>E-mail</span><input name="email" type="email" autocomplete="username" placeholder="voce@otica.com.br" required /></label>
+        <label class="field"><span>Senha</span><input name="password" type="password" autocomplete="current-password" required /></label>
+        <p class="form-error" id="loginError" role="alert" hidden></p>
+        <button class="btn btn-primary auth-submit" type="submit"><svg class="icon"><use href="#i-check"></use></svg> Entrar</button>
+      </form>
+      <p class="auth-foot"><svg class="icon"><use href="#i-check-circle"></use></svg> Servidor local da loja • sessão protegida por cookie</p>
+    </div>
+  </section>
+  <aside class="auth-aside" aria-hidden="true">
+    <div class="auth-aside-inner">
+      <span class="pill-mini">RECEITA RECORRENTE</span>
+      <h2>Clientes voltando para a sua ótica, no piloto automático.</h2>
+      <ul>
+        <li><svg class="icon"><use href="#i-refresh"></use></svg> Reposição de lentes e renovação de receita</li>
+        <li><svg class="icon"><use href="#i-message"></use></svg> WhatsApp e SMS com o canal que o cliente prefere</li>
+        <li><svg class="icon"><use href="#i-sparkles"></use></svg> Spa dos Óculos, check-ins e indicações</li>
+      </ul>
+    </div>
+  </aside>
+</div>
+
+<p class="file-notice" id="fileNotice" hidden>Para usar o ÓticaFlow, abra pelo servidor: execute <code>scripts\run.ps1</code> (Windows) ou <code>python -m http.server</code> dentro de <code>frontend/</code> e acesse o endereço no navegador. Navegadores bloqueiam módulos JavaScript em arquivos abertos direto do disco.</p>
+
+<script src="js/file-notice.js"></script>
+<script type="module" src="js/integrations.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

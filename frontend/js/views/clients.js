@@ -1,0 +1,254 @@
+/* Clientes: tabela, ficha (histórico), cadastro/edição, compra registrada e lembrete manual. */
+import { $, esc } from '../core/dom.js';
+import { diffDays, fmt, fmtFull, relLabel, shiftIso, todayIso } from '../core/dates.js';
+import { initials, money2, toneFor } from '../core/format.js';
+import { api } from '../data/api.js';
+import { isServer, state } from '../data/state.js';
+import { PURCHASE_SOURCES } from '../domain/catalog.js';
+import { channelLabel, channelNote, integrationOn, resolveChannel } from '../domain/channels.js';
+import { clientStatus, findClient, nextEvent } from '../domain/events.js';
+import { announcePaymentLink, blockNoChannel, checkLimit, deliver, manualWaState, sendManualWhatsapp, showSendError, styleManualWaButton, templateForAutomation } from '../domain/messaging.js';
+import { automationTitle, isAutomationOn, owned } from '../domain/session.js';
+import { exportCsv } from '../ui/files.js';
+import { forceCloseModal, openModal } from '../ui/modal.js';
+import { switchView } from '../ui/nav.js';
+import { toast, toastError } from '../ui/toast.js';
+import { renderSimulator } from './automations.js';
+import { renderFunnel, renderKpis, renderTimeline } from './dashboard.js';
+import { openProductModal } from './inventory.js';
+import { fillProductPicker, lensCycleDays, pickedProduct } from './pickers.js';
+import { refreshRevenueViews, renderAll } from './render.js';
+
+let editingClientId = null;
+let detailId = null;
+let purchaseClientId = null;
+export function currentDetailId() { return detailId; }
+
+export function renderClients() {
+  const q = ($('#clientSearch')?.value || '').toLowerCase().trim();
+  const filter = $('#clientFilter')?.value || 'all';
+  const all = owned(state.clients);
+  const list = all.filter((c) => {
+    const match = !q || [c.name, c.product, c.phone, c.city].some((v) => String(v || '').toLowerCase().includes(q));
+    return match && (filter === 'all' || clientStatus(c).key === filter);
+  });
+  $('#clientsBody').innerHTML = list.map((c) => {
+    const st = clientStatus(c), ev = nextEvent(c);
+    const due = ev ? `<span class="reminder-date ${diffDays(ev.date) <= 0 ? 'late' : diffDays(ev.date) <= 7 ? 'soon' : ''}">${fmt(ev.date)}</span><small style="display:block;color:var(--muted-2)">${esc(ev.type)} • ${relLabel(ev.date)}</small>` : '—';
+    return `<tr data-client="${esc(c.id)}" style="cursor:pointer">
+      <td><div class="client-cell"><div class="avatar ${esc(c.tone)}">${esc(initials(c.name))}</div><div><strong>${esc(c.name)}</strong><small>${esc(c.city || '—')} • ${esc(c.channel === 'whatsapp' ? 'WhatsApp' : 'SMS')}</small></div></div></td>
+      <td><strong style="color:var(--ink);font-size:11px">${esc(c.product)}</strong><small style="display:block;color:var(--muted);font-size:10px">${esc(c.type)}</small></td>
+      <td>${c.purchaseDate ? fmt(c.purchaseDate) : '—'}</td><td>${c.rxExpiry ? fmt(c.rxExpiry) : '—'}</td><td>${due}</td>
+      <td><span class="badge ${st.cls}">${st.label}</span></td>
+      <td><button type="button" class="row-action" title="Ver detalhes" aria-label="Ver detalhes de ${esc(c.name)}"><svg class="icon"><use href="#i-chevron-right"></use></svg></button></td></tr>`;
+  }).join('') || '<tr class="empty-row"><td colspan="7">Nenhum cliente encontrado com esses filtros.</td></tr>';
+  $('#tableCount').textContent = list.length + (list.length === 1 ? ' cliente' : ' clientes');
+  $('#statTotal').textContent = all.length;
+  $('#statLenses').textContent = all.filter((c) => c.type === 'Lentes de contato').length;
+  $('#statRx').textContent = all.filter((c) => { if (!c.rxExpiry) return false; const n = diffDays(shiftIso(c.rxExpiry, -30)); return n >= 0 && n <= 30; }).length;
+  $('#statWa').textContent = all.filter((c) => c.channel === 'whatsapp').length;
+  renderKpis();
+}
+
+function detailTimeline(c) {
+  const ev = nextEvent(c);
+  const purchases = owned(state.purchases).filter((p) => p.clientId === c.id).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  return [
+    ...purchases.map((p) => ({ icon: 'i-trending', tone: 'green', title: `Compra registrada • ${money2(p.amount)}`, sub: `${p.description || PURCHASE_SOURCES[p.source] || 'Compra'} • ${fmtFull(p.date)}`, time: PURCHASE_SOURCES[p.source] || '' })),
+    { icon: 'i-check-circle', tone: 'green', title: 'Compra original', sub: c.purchaseDate ? fmtFull(c.purchaseDate) : '—', time: 'Concluído' },
+    ...(c.deliveryDate ? [{ icon: 'i-message', tone: 'violet', title: 'Check-in de adaptação (7 dias)', sub: isAutomationOn('checkin') ? 'Disparado automaticamente após a entrega' : 'Automação pausada', time: fmt(shiftIso(c.deliveryDate, 7)) }] : []),
+    { icon: 'i-refresh', tone: 'blue', title: ev ? ev.type : 'Próximo lembrete', sub: ev ? 'Lembrete automático agendado' : 'Sem lembrete pendente', time: ev ? relLabel(ev.date) : '—' }
+  ];
+}
+
+export function openClientDetail(id) {
+  const c = findClient(id); if (!c) return;
+  $('#detailName').textContent = c.name;
+  $('#detailSub').textContent = `${c.product} • ${c.city || '—'}`;
+  const boxes = [
+    ['Produto', c.product], ['Data da compra', c.purchaseDate ? fmtFull(c.purchaseDate) : '—'], ['Validade da receita', c.rxExpiry ? fmtFull(c.rxExpiry) : '—'],
+    ['Fim do ciclo das lentes', c.lensEnd ? fmtFull(c.lensEnd) : 'Não aplicável'], ['Canal preferido', c.channel === 'whatsapp' ? 'WhatsApp' : 'SMS (EUA)'], ['Telefone', c.phone]
+  ];
+  $('#detailGrid').innerHTML = boxes.map(([label, value]) => `<div class="detail-box"><span>${esc(label)}</span><strong>${esc(value)}</strong></div>`).join('');
+  $('#detailTimeline').innerHTML = detailTimeline(c).map((i) => `<div class="timeline-item"><span class="timeline-dot ${i.tone}"><svg class="icon"><use href="#${i.icon}"></use></svg></span><div class="timeline-body"><strong>${esc(i.title)}</strong><p>${esc(i.sub)}</p></div><span class="timeline-time">${esc(i.time)}</span></div>`).join('');
+  detailId = id;
+  $('#detailReturn').innerHTML = `<svg class="icon"><use href="#i-check-circle"></use></svg> ${c.returned ? 'Desmarcar retorno' : 'Marcar retorno'}`;
+  const note = $('#detailChannelNote');
+  if (note) {
+    const n = channelNote(c.channel);
+    const wa = manualWaState(c);
+    note.textContent = n.blocked ? `${n.text} Use "Abrir no WhatsApp" para enviar manualmente.` : n.text;
+    if (!wa.ok) note.textContent += ` ${wa.hint}`;
+    note.classList.toggle('danger-text', n.blocked && !wa.ok);
+  }
+  styleManualWaButton($('#detailWa'), $('#detailSend'), c);
+  openModal('detailModal');
+}
+
+/* ---------- Compra registrada ---------- */
+function openPurchaseModal(clientId) {
+  const c = findClient(clientId); if (!c) return;
+  purchaseClientId = clientId;
+  const f = $('#purchaseForm');
+  f.reset();
+  f.date.value = todayIso();
+  fillProductPicker($('#purchaseProductSelect'), { selectedId: c.productId || '', legacyName: '', placeholder: 'Sem produto específico' });
+  f.description.value = '';
+  const ev = nextEvent(c);
+  f.source.value = ev && PURCHASE_SOURCES[ev.automation] ? ev.automation : 'other';
+  $('#purchaseClientName').textContent = c.name;
+  openModal('purchaseModal');
+}
+async function savePurchaseFromForm() {
+  const f = $('#purchaseForm');
+  const amount = Number(f.amount.value);
+  if (!(amount > 0)) { toast('Informe o valor da compra', 'error'); return; }
+  const c = findClient(purchaseClientId);
+  if (!c) { toast('Cliente não encontrado', 'error'); return; }
+  try {
+    const prod = pickedProduct(f.productId);
+    const note = f.description.value.trim();
+    const description = prod.name ? (note ? `${prod.name} — ${note}` : prod.name) : note;
+    await api.purchases.create({ clientId: c.id, productId: prod.id, amount: Math.round(amount * 100) / 100, date: f.date.value || todayIso(), description: description.slice(0, 80), source: f.source.value });
+    if (!c.returned) await api.clients.update(c.id, { returned: true });
+  } catch (err) { toastError(err); return; }
+  forceCloseModal(); refreshRevenueViews(); renderClients();
+  toast(`Compra de ${money2(amount)} registrada para ${c.name}. Retorno marcado.`);
+  purchaseClientId = null;
+}
+
+/* ---------- Cadastro / edição ---------- */
+function setClientFormMode(isEdit) {
+  $('#clientModalTitle').textContent = isEdit ? 'Editar cliente' : 'Novo cliente';
+  $('#clientSubmit').innerHTML = `<svg class="icon"><use href="#i-check"></use></svg> ${isEdit ? 'Salvar alterações' : 'Cadastrar cliente'}`;
+}
+let autoLensEnd = '';
+function fillClientProduct(c) {
+  fillProductPicker($('#clientProductSelect'), { selectedId: c?.productId || '', legacyName: c?.product || '' });
+}
+/* Produto escolhido: ajusta o tipo de compra e, para lentes com duração no nome, sugere o fim do ciclo. */
+function onClientProductChange() {
+  const f = $('#clientForm');
+  const { product: p } = pickedProduct(f.productId);
+  const hint = $('#lensEndHint');
+  if (p && [...f.type.options].some((o) => o.value === p.category)) f.type.value = p.category;
+  const days = lensCycleDays(p);
+  if (days && f.purchaseDate.value && (!f.lensEnd.value || f.lensEnd.value === autoLensEnd)) {
+    autoLensEnd = shiftIso(f.purchaseDate.value, days);
+    f.lensEnd.value = autoLensEnd;
+    if (hint) { hint.textContent = `Sugerido: ciclo de ${days} dias a partir da compra.`; hint.hidden = false; }
+  } else if (hint && f.lensEnd.value !== autoLensEnd) hint.hidden = true;
+}
+export function openNewClient() {
+  editingClientId = null;
+  autoLensEnd = '';
+  $('#clientForm').reset();
+  fillClientProduct(null);
+  $('#lensEndHint').hidden = true;
+  setClientFormMode(false);
+  openModal('clientModal');
+}
+function openClientEdit(id) {
+  const c = findClient(id); if (!c) return;
+  editingClientId = id;
+  const f = $('#clientForm');
+  f.reset();
+  autoLensEnd = '';
+  ['name', 'phone', 'city', 'purchaseDate', 'rxExpiry', 'lensEnd', 'deliveryDate'].forEach((k) => { f[k].value = c[k] || ''; });
+  fillClientProduct(c);
+  $('#lensEndHint').hidden = true;
+  f.channel.value = c.channel || 'whatsapp';
+  f.type.value = c.type || 'Lentes de contato';
+  setClientFormMode(true);
+  forceCloseModal();
+  openModal('clientModal');
+}
+async function submitClientForm(e) {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  const prod = pickedProduct(e.target.productId);
+  if (!prod.name) { toast('Selecione o produto do Inventário', 'error'); return; }
+  const data = {
+    name: f.get('name').trim(), phone: f.get('phone').trim(), city: f.get('city').trim() || 'Não informado',
+    type: f.get('type'), product: prod.name, productId: prod.id, purchaseDate: f.get('purchaseDate'), rxExpiry: f.get('rxExpiry'),
+    lensEnd: f.get('lensEnd') || '', deliveryDate: f.get('deliveryDate') || f.get('purchaseDate'), channel: f.get('channel')
+  };
+  const wasEdit = !!editingClientId;
+  try {
+    // Edição preserva id, dono, tom do avatar e o status de retorno.
+    if (wasEdit) await api.clients.update(editingClientId, data);
+    else await api.clients.create({ ...data, tone: toneFor(owned(state.clients).length), returned: false });
+  } catch (err) { toastError(err); return; }
+  editingClientId = null;
+  forceCloseModal(); renderClients(); renderSimulator(); renderTimeline();
+  toast(wasEdit ? `${data.name} atualizado(a).` : `${data.name} cadastrado(a). Automações já configuradas!`);
+}
+async function deleteClient(id) {
+  const c = findClient(id); if (!c) return;
+  if (!window.confirm(`Excluir o cliente "${c.name}" e seus lembretes, check-ins, indicações e compras?`)) return;
+  try { await api.clients.remove(id); } catch (err) { toastError(err); return; }
+  forceCloseModal(); renderAll();
+  toast('Cliente excluído', 'info');
+}
+
+/* ---------- Ações da ficha ---------- */
+async function sendReminderManual(c) {
+  const autoId = nextEvent(c)?.automation || null;
+  const r = await sendManualWhatsapp({ client: c, template: templateForAutomation(autoId), automationId: autoId });
+  if (r) { renderClients(); refreshRevenueViews(); }
+}
+async function sendReminder(c) {
+  const autoId = nextEvent(c)?.automation;
+  if (autoId && !isAutomationOn(autoId)) { toast(`A automação "${automationTitle(autoId)}" está pausada.`, 'error'); return; }
+  if (!isServer()) {
+    if (!resolveChannel(c.channel)) { blockNoChannel(manualWaState(c).ok ? () => sendReminderManual(c) : null); return; }
+    if (!checkLimit(1)) return;
+  }
+  let r;
+  try {
+    r = await deliver({ client: c, preferred: c.channel, automation: 'Lembrete manual', serverAutomation: autoId || 'Lembrete manual', template: templateForAutomation(autoId) });
+  } catch (err) { showSendError(err, manualWaState(c).ok ? () => sendReminderManual(c) : null); return; }
+  forceCloseModal(); renderClients(); refreshRevenueViews();
+  const link = integrationOn('payments') ? 'com link de 1 clique' : 'com contato da ótica (pagamentos não conectado)';
+  toast(r.fallback ? `${channelLabel(c.channel)} não conectado: lembrete enviado para ${c.name} por ${channelLabel(r.channel)}.` : `Lembrete enviado para ${c.name} ${link}.`, r.fallback ? 'info' : 'success');
+  announcePaymentLink(r);
+}
+async function toggleReturn(c) {
+  let rec;
+  try { rec = await api.clients.update(c.id, { returned: !c.returned }); } catch (err) { toastError(err); return; }
+  forceCloseModal(); renderClients(); renderFunnel();
+  toast(rec.returned ? 'Retorno registrado. Use "Registrar compra" para lançar o valor.' : 'Retorno desmarcado', 'info',
+    rec.returned ? { label: 'Registrar compra', onClick: () => openPurchaseModal(c.id) } : null);
+}
+
+export function bindClients() {
+  document.querySelectorAll('[data-action="new-client"]').forEach((b) => b.addEventListener('click', openNewClient));
+  $('#clientForm').addEventListener('submit', submitClientForm);
+  $('#clientProductSelect').addEventListener('change', onClientProductChange);
+  $('#clientForm').purchaseDate.addEventListener('change', onClientProductChange);
+  $('#purchaseProductSelect').addEventListener('change', () => {
+    const f = $('#purchaseForm');
+    const { product: p } = pickedProduct(f.productId);
+    if (p && p.price > 0 && !f.amount.value) f.amount.value = p.price;
+  });
+  // Lista vazia: atalho para o cadastro (cliente ou produto) a partir de qualquer formulário.
+  document.addEventListener('click', (e) => {
+    const go = e.target.closest('[data-picker-go]');
+    if (!go) return;
+    e.preventDefault();
+    if (go.dataset.pickerGo === 'clients') openNewClient();
+    else { forceCloseModal(); switchView('inventory'); openProductModal(null); }
+  });
+  $('#clientsBody').addEventListener('click', (e) => { const row = e.target.closest('tr[data-client]'); if (row) openClientDetail(row.dataset.client); });
+  $('#detailSend').addEventListener('click', () => { const c = findClient(detailId); if (c) sendReminder(c); });
+  $('#detailWa').addEventListener('click', () => { const c = findClient(detailId); if (c) sendReminderManual(c); });
+  $('#detailReturn').addEventListener('click', () => { const c = findClient(detailId); if (c) toggleReturn(c); });
+  $('#detailPurchase').addEventListener('click', () => openPurchaseModal(detailId));
+  $('#purchaseForm').addEventListener('submit', (e) => { e.preventDefault(); savePurchaseFromForm(); });
+  $('#detailEdit').addEventListener('click', () => openClientEdit(detailId));
+  $('#detailDelete').addEventListener('click', () => deleteClient(detailId));
+  $('#clientSearch').addEventListener('input', renderClients);
+  $('#clientFilter').addEventListener('change', renderClients);
+  $('#refreshClients').addEventListener('click', () => { renderClients(); toast('Base atualizada', 'info'); });
+  $('#exportClients').addEventListener('click', () => exportCsv('clientes-oticaflow.csv', ['Nome', 'Telefone', 'Cidade', 'Produto', 'Compra', 'Receita', 'Canal'], owned(state.clients).map((c) => [c.name, c.phone, c.city, c.product, c.purchaseDate ? fmtFull(c.purchaseDate) : '', c.rxExpiry ? fmtFull(c.rxExpiry) : '', c.channel])));
+}

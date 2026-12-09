@@ -1,0 +1,246 @@
+/* Visão geral: KPIs, gráficos, funil, próximos disparos, alertas e carrossel do catálogo. */
+import { $, $$, esc } from '../core/dom.js';
+import { addDays, diffDays, fmt, getToday, iso, monthKey, relLabel } from '../core/dates.js';
+import { initials, money, money2, pctChange, pctLabel } from '../core/format.js';
+import { api } from '../data/api.js';
+import { state } from '../data/state.js';
+import { CATEGORY_IMAGES } from '../domain/catalog.js';
+import { resolveChannel } from '../domain/channels.js';
+import { activeAlerts, alertAgo, clientEvents, findClient } from '../domain/events.js';
+import {
+  channelSplit, currentRange, messageDispatches, monthRevenue, monthlyLimit, returnStats, revenueBuckets,
+  revenueEntries, sentThisMonth, totalSent
+} from '../domain/metrics.js';
+import { automationList, isAutomationOn, owned, us } from '../domain/session.js';
+import { onViewEnter } from '../ui/nav.js';
+import { onLayoutChange } from '../ui/sidebar.js';
+import { toastError } from '../ui/toast.js';
+import { renderAutomations } from './automations.js';
+import { openClientDetail } from './clients.js';
+import { openProductModal } from './inventory.js';
+import { renderReferrals } from './referrals.js';
+import { renderProducts, renderReports } from './reports.js';
+import { renderNotifications } from './shell.js';
+
+function deltaEl(el, value, suffix = '', hasBaseline = true) {
+  if (!el) return;
+  if (!hasBaseline) {
+    el.classList.remove('up', 'down');
+    el.classList.add('neutral');
+    el.textContent = 'sem base';
+    el.title = 'Defina o período anterior em Configurações > Parâmetros dos indicadores';
+    return;
+  }
+  el.classList.remove('neutral');
+  el.title = '';
+  const up = value >= 0;
+  el.classList.toggle('up', up);
+  el.classList.toggle('down', !up);
+  el.innerHTML = `<svg class="icon"><use href="#i-${up ? 'arrow-up-right' : 'arrow-down'}"></use></svg> ${pctLabel(value)}${suffix}`;
+}
+
+function renderKpiCards() {
+  const settings = us();
+  const dispatches = messageDispatches(), alerts = activeAlerts();
+  const { returned, rate: returnRate } = returnStats();
+  const previousRate = Number(settings.returnPrevious) || 0;
+  const { wa, sms } = channelSplit();
+  const dispatchTotal = wa + sms || 1;
+  const revMonth = monthRevenue();
+  const sentMonth = sentThisMonth();
+
+  $('#kpiRecovered').textContent = money(revMonth);
+  $('#kpiSent').textContent = String(sentMonth);
+  $('#kpiReturn').textContent = returnRate.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%';
+  $('#kpiRisk').textContent = String(alerts.length);
+
+  // Base: valor informado em Configurações; se vazio, o mês anterior calculado dos próprios dados.
+  const prevKey = monthKey(new Date(getToday().getFullYear(), getToday().getMonth() - 1, 15));
+  const revPrev = Number(settings.revenuePrevious) || revenueEntries().filter((e) => String(e.date).startsWith(prevKey)).reduce((a, e) => a + e.amount, 0);
+  const sentPrev = Number(settings.sentPrevious) || dispatches.filter((x) => String(x.date || '').startsWith(prevKey)).length;
+  deltaEl($('#deltaRevenue'), pctChange(revMonth, revPrev), '', revPrev > 0);
+  deltaEl($('#deltaSent'), pctChange(sentMonth, sentPrev), '', sentPrev > 0);
+  deltaEl($('#deltaReturn'), Math.round((returnRate - previousRate) * 10) / 10, ' p.p.', previousRate > 0);
+  $('#footRevenue').textContent = revPrev > 0 ? `vs. ${money(revPrev)} ${Number(settings.revenuePrevious) ? 'no período anterior' : 'no mês anterior'}` : 'Compras registradas neste mês';
+  $('#footSent').textContent = dispatches.length ? `WhatsApp ${Math.round(wa / dispatchTotal * 100)}% • SMS ${Math.round(sms / dispatchTotal * 100)}%` : 'Nenhum disparo registrado';
+  $('#footReturn').textContent = `${returned} cliente${returned === 1 ? '' : 's'} voltaram à loja`;
+  $('#footRisk').textContent = isAutomationOn('checkin') ? `${alerts.length} check-ins com desconforto` : 'Check-in pausado: alertas suspensos';
+
+  const buckets = revenueBuckets();
+  $('#chartTotal').textContent = money(buckets.reduce((a, b) => a + b, 0));
+  const chartDelta = $('#chartDelta');
+  if (chartDelta) { chartDelta.classList.remove('up', 'down'); chartDelta.classList.add('neutral'); chartDelta.textContent = currentRange() === '30 dias' ? 'últimos 30 dias' : 'últimas 8 semanas'; }
+  const purchases = owned(state.purchases).length;
+  const conv = dispatches.length ? Math.round(purchases / dispatches.length * 1000) / 10 : 0;
+  $('#funnelInsight').textContent = conv.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%';
+
+  $('#todayLabel').textContent = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' }).toUpperCase();
+  $('#heroRecoveredClients').textContent = `${returned} cliente${returned === 1 ? '' : 's'}`;
+  const last = dispatches[0];
+  $('#heroFloatTitle').textContent = last ? 'Último disparo' : 'Nenhum disparo ainda';
+  $('#heroFloatText').textContent = last ? `${last.client} • ${last.channel}` : 'Use o simulador para começar';
+}
+
+/* Contadores do menu, card lateral e uso do limite mensal. */
+function renderCounters() {
+  const clients = owned(state.clients), alerts = activeAlerts();
+  const sentMonth = sentThisMonth();
+  $('#navAlertsCount').textContent = String(alerts.length);
+  $('#navClientsCount').textContent = String(clients.length);
+  $('#alertOpenCount').textContent = String(alerts.length);
+  $('#alertBadge').textContent = String(alerts.length);
+  const active = automationList().filter((a) => a.on).length;
+  $('#autoStatus').textContent = active + (active === 1 ? ' ativa' : ' ativas');
+  $('#sideCardText').textContent = `${active} automações ativas monitorando ${clients.length} cliente${clients.length === 1 ? '' : 's'}.`;
+  const limit = monthlyLimit();
+  const pct = Math.round(sentMonth / limit * 100);
+  $('#sideCardFoot').textContent = `${sentMonth} de ${limit} disparos do mês (${Math.min(100, pct)}%)`;
+  $('#sideCardProgress').style.width = Math.min(100, pct) + '%';
+  $('#sideCardProgress').classList.toggle('full', sentMonth >= limit);
+  const limitInfo = $('#limitInfo');
+  if (limitInfo) {
+    limitInfo.textContent = sentMonth >= limit
+      ? `Limite atingido: ${sentMonth}/${limit} disparos neste mês. Novos envios estão bloqueados.`
+      : `${sentMonth}/${limit} disparos usados neste mês.`;
+    limitInfo.classList.toggle('danger-text', sentMonth >= limit);
+  }
+}
+
+/* KPIs + tudo que resume os mesmos números (relatórios, ranking, indicações, automações, notificações). */
+export function renderKpis() {
+  renderKpiCards();
+  renderCounters();
+  renderReports();
+  renderProducts();
+  renderReferrals();
+  renderAutomations();
+  renderNotifications();
+}
+
+export function renderBars(range = currentRange()) {
+  const weekly = range !== '30 dias';
+  const data = revenueBuckets(range);
+  const labels = weekly ? ['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7', 'S8'] : Array.from({ length: 8 }, (_, i) => fmt(iso(addDays(-(7 - i) * 4))));
+  const max = Math.max(...data, 1);
+  $('#barsChart').innerHTML = data.map((v, i) => `<div class="bar-col"><div class="bar ${i === data.length - 1 ? 'current' : ''}" style="height:${v ? Math.max(2, Math.round(v / max * 100)) : 0}%" title="${money(v)}"></div><span class="bar-label">${esc(labels[i])}</span></div>`).join('');
+  $$('#chartRange button').forEach((b) => b.classList.toggle('active', b.textContent.trim() === range));
+  const sub = $('#chartSub'); if (sub) sub.textContent = weekly ? 'Compras registradas nas últimas 8 semanas' : 'Compras registradas nos últimos 30 dias';
+  const total = $('#chartTotal'); if (total) total.textContent = money(data.reduce((a, b) => a + b, 0));
+  const delta = $('#chartDelta'); if (delta) delta.textContent = weekly ? 'últimas 8 semanas' : 'últimos 30 dias';
+}
+
+export function renderFunnel() {
+  const sent = totalSent();
+  const total = Math.max(1, sent);
+  const { returned } = returnStats();
+  const buyers = new Set(owned(state.purchases).map((p) => p.clientId)).size;
+  const rows = [
+    ['Lembretes enviados', sent, 100, '#3b82f6'],
+    ['Clientes que retornaram', returned, Math.round(returned / total * 100), '#8b5cf6'],
+    ['Clientes com compra registrada', buyers, Math.round(buyers / total * 100), '#10b981']
+  ];
+  $('#funnel').innerHTML = rows.map(([label, value, pct, color]) => `<div class="funnel-row"><div class="funnel-row-top"><span>${label}</span><b>${value}</b></div><div class="funnel-bar"><span style="width:${Math.max(2, pct)}%;background:linear-gradient(90deg,${color}99,${color})"></span></div></div>`).join('');
+}
+
+export function renderAreaChart() {
+  const values = revenueBuckets('8 semanas');
+  const max = Math.max(...values, 1) * 1.1, w = 600, h = 190, pad = 12;
+  const pts = values.map((v, i) => [pad + i * (w - pad * 2) / (values.length - 1), h - pad - (v / max) * (h - pad * 2)]);
+  const line = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+  const area = line + ` L${w - pad} ${h} L${pad} ${h} Z`;
+  $('#areaChart').innerHTML = `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><defs><linearGradient id="areaGrad" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#3b82f6" stop-opacity=".28"/><stop offset="100%" stop-color="#3b82f6" stop-opacity="0"/></linearGradient></defs>
+    ${[0.25, 0.5, 0.75].map((f) => `<line x1="${pad}" x2="${w - pad}" y1="${h * f}" y2="${h * f}" stroke="#e8eef6" stroke-dasharray="4 4"/>`).join('')}
+    <path d="${area}" fill="url(#areaGrad)"/><path d="${line}" fill="none" stroke="#2563eb" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    ${pts.map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="#fff" stroke="#2563eb" stroke-width="2"><title>${money(values[i])}</title></circle>`).join('')}
+    </svg>`;
+}
+
+export function renderTimeline() {
+  const events = [];
+  owned(state.clients).forEach((c) => clientEvents(c).forEach((e) => events.push({ ...e, client: c.name, clientId: c.id, days: diffDays(e.date) })));
+  const upcoming = events.filter((e) => e.days >= -3 && e.days <= 70).sort((a, b) => a.days - b.days).slice(0, 5);
+  const wrap = $('#nextReminders');
+  wrap.innerHTML = upcoming.map((e) => {
+    const title = e.days < 0 ? `${e.type} — atrasado` : e.type;
+    return `<button type="button" class="timeline-item timeline-clickable" data-client="${esc(e.clientId)}" title="Ver cliente"><span class="timeline-dot ${esc(e.tone)}"><svg class="icon"><use href="#${esc(e.icon)}"></use></svg></span><div class="timeline-body"><strong>${esc(title)}</strong><p>${esc(e.client)} • ${fmt(e.date)}</p><small>${e.days < 0 ? 'Disparo pendente' : 'Disparo automático agendado'}</small></div><span class="timeline-time">${relLabel(e.date)}</span></button>`;
+  }).join('') || '<p style="padding:10px 0;color:var(--muted);font-size:11px">Nenhum disparo próximo.</p>';
+  const paused = automationList().filter((a) => !a.on);
+  if (paused.length) {
+    wrap.innerHTML += `<p class="timeline-note">${paused.length} automação(ões) pausada(s): ${paused.map((a) => esc(a.title)).join(', ')}. Os lembretes correspondentes foram suspensos.</p>`;
+  }
+  if (!resolveChannel('whatsapp')) {
+    wrap.innerHTML += '<p class="timeline-note">Nenhum canal de mensagem conectado: os disparos agendados não serão enviados até você conectar WhatsApp ou SMS.</p>';
+  }
+}
+
+export function renderDashAlerts() {
+  if (!isAutomationOn('checkin')) {
+    $('#dashAlerts').innerHTML = '<div class="paused-note">Check-in de adaptação pausado: os alertas de desconforto estão suspensos.</div>';
+    return;
+  }
+  $('#dashAlerts').innerHTML = activeAlerts().slice(0, 3).map((a) => {
+    const c = findClient(a.clientId);
+    return `<div class="alert-mini"><div class="avatar avatar-rose">${esc(initials(c?.name || '?'))}</div><div class="alert-mini-body"><strong>${esc(c?.name || 'Cliente')}</strong><p>“${esc(a.message)}”</p><small>${esc(alertAgo(a))} • check-in 7 dias</small></div><button type="button" data-call="${esc(a.id)}">Ligar</button></div>`;
+  }).join('') || '<div style="padding:14px;color:#047857;background:var(--green-soft);border-radius:10px;font-size:11px;font-weight:700">Nenhum alerta em aberto. Tudo em dia! 🎉</div>';
+}
+
+/* ---------- Carrossel do catálogo ---------- */
+let carouselItems = [];
+let carouselIndex = 0;
+export function renderCarousel() {
+  carouselItems = owned(state.products).filter((p) => p.active).map((p) => ({
+    img: p.photo || CATEGORY_IMAGES[p.category] || 'assets/display.jpg',
+    tag: p.stock <= p.minStock ? 'ESTOQUE BAIXO' : 'NO CATÁLOGO',
+    name: p.name,
+    meta: `${p.category}${p.sku ? ' • ' + p.sku : ''}`,
+    price: money2(p.price),
+    product: p.id
+  }));
+  $('#carouselTrack').innerHTML = carouselItems.map((it) => `<div class="slide"><div class="slide-img"><img src="${esc(it.img)}" alt="${esc(it.name)}" /><span class="slide-tag">${esc(it.tag)}</span></div><div class="slide-body"><strong>${esc(it.name)}</strong><small>${esc(it.meta)}</small><div class="slide-bottom"><span class="slide-price">${esc(it.price)}</span><button type="button" data-promo="${esc(it.product)}" title="Editar produto" aria-label="Editar ${esc(it.name)}"><svg class="icon"><use href="#i-edit"></use></svg></button></div></div></div>`).join('') || '<p style="padding:6px 0;color:var(--muted-2);font-size:11px">Nenhum produto ativo no inventário.</p>';
+  updateCarousel();
+}
+/* Mede a largura real do slide + gap (muda no mobile). */
+function slideStep() {
+  const track = $('#carouselTrack');
+  const slide = track?.querySelector('.slide');
+  if (!slide) return 252;
+  const gap = parseFloat(getComputedStyle(track).columnGap || getComputedStyle(track).gap) || 0;
+  return slide.getBoundingClientRect().width + gap;
+}
+function perView() {
+  const w = $('.carousel-window');
+  if (!w) return 1;
+  const cs = getComputedStyle(w);
+  const inner = w.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+  const gap = parseFloat(getComputedStyle($('#carouselTrack')).columnGap) || 0;
+  return Math.max(1, Math.floor((inner + gap) / slideStep()));
+}
+export function updateCarousel() {
+  const track = $('#carouselTrack');
+  if (!track) return;
+  const maxIndex = Math.max(0, carouselItems.length - perView());
+  carouselIndex = Math.max(0, Math.min(carouselIndex, maxIndex));
+  track.style.transform = `translateX(-${Math.round(carouselIndex * slideStep())}px)`;
+  $('#carouselDots').innerHTML = Array.from({ length: maxIndex + 1 }, (_, i) => `<button type="button" class="${i === carouselIndex ? 'active' : ''}" data-dot="${i}" aria-label="Slide ${i + 1}"></button>`).join('');
+}
+
+export function bindDashboard() {
+  onViewEnter('dashboard', updateCarousel);
+  onLayoutChange(updateCarousel);
+  // período do gráfico (persistido por usuário)
+  $$('#chartRange button').forEach((b) => b.addEventListener('click', async () => {
+    try {
+      await api.settings.update({ chartRange: b.textContent.trim() === '30 dias' ? '30 dias' : '8 semanas' });
+      renderBars();
+    } catch (err) { toastError(err); }
+  }));
+  $('#carouselPrev').addEventListener('click', () => { carouselIndex = Math.max(0, carouselIndex - 1); updateCarousel(); });
+  $('#carouselNext').addEventListener('click', () => { carouselIndex = Math.min(Math.max(0, carouselItems.length - perView()), carouselIndex + 1); updateCarousel(); });
+  $('#carouselDots').addEventListener('click', (e) => { const d = e.target.closest('[data-dot]'); if (d) { carouselIndex = +d.dataset.dot; updateCarousel(); } });
+  window.addEventListener('resize', updateCarousel);
+  $('#carouselTrack').addEventListener('click', (e) => { const b = e.target.closest('[data-promo]'); if (b) openProductModal(b.dataset.promo); });
+  $('#nextReminders').addEventListener('click', (e) => {
+    const item = e.target.closest('[data-client]');
+    if (item) openClientDetail(item.dataset.client);
+  });
+}
