@@ -301,6 +301,16 @@
           </div>
           <div class="table-foot"><span id="inventoryCount">0 produtos</span><span>Fotos são redimensionadas antes de salvar</span></div>
         </div>
+        <div class="card table-card">
+          <div class="card-head"><div><h3>Histórico de movimentações</h3><p>Entradas e saídas do estoque de cada produto</p></div><span class="badge badge-info" id="movementCount">0 registros</span></div>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead><tr><th>Data</th><th>Produto</th><th>Movimentação</th><th>Quantidade</th><th>Origem</th></tr></thead>
+              <tbody id="movementBody"></tbody>
+            </table>
+          </div>
+          <div class="table-foot"><span id="movementFoot">Atualizado a cada venda e ajuste de estoque</span></div>
+        </div>
       </section>
 
       <!-- ======== VIEW: AUTOMATIONS ======== -->
@@ -503,8 +513,8 @@
     <div class="modal-head"><div><span class="eyebrow">CADASTRO</span><h2 id="clientModalTitle">Novo cliente</h2><p>O sistema calcula os lembretes automaticamente.</p></div><button class="icon-btn" data-close-modal aria-label="Fechar janela"><svg class="icon"><use href="#i-x"></use></svg></button></div>
     <form id="clientForm" class="modal-body">
       <div class="form-grid">
-        <label class="field"><span>Nome completo *</span><input name="name" required placeholder="Ex.: Mariana Costa" /></label>
-        <label class="field"><span>Telefone com DDD *</span><input name="phone" required placeholder="(11) 98877-1234" /></label>
+        <label class="field"><span>Nome completo *</span><input name="name" required maxlength="120" placeholder="Ex.: Mariana Costa" autocomplete="name" /></label>
+        <label class="field"><span>Telefone com DDD *</span><input name="phone" required inputmode="numeric" placeholder="11988771234" autocomplete="tel" /><small class="field-hint">Somente números: DDD + número, até 11 dígitos.</small></label>
         <label class="field"><span>Cidade / UF</span><input name="city" placeholder="São Paulo, SP" /></label>
         <label class="field"><span>Canal preferido</span><select name="channel"><option value="whatsapp">WhatsApp</option><option value="sms">SMS</option></select></label>
         <label class="field"><span>Tipo de compra</span><select name="type"><option value="Lentes de contato">Lentes de contato</option><option value="Óculos de grau">Óculos de grau</option><option value="Óculos de sol">Óculos de sol</option></select></label>

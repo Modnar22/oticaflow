@@ -66,7 +66,7 @@ export function fillProductPicker(sel, { selectedId = '', legacyName = '', place
   const byNameMatch = !current && !selectedId ? productByName(legacyName) : null;
   const legacy = !current && !byNameMatch && legacyName ? legacyOption(legacyName) : '';
   let html = '';
-  if (!list.length) html = '<option value="" disabled>Nenhum produto cadastrado — cadastre no Inventário</option>';
+  if (!list.length) html = '<option value="" disabled>Nenhum produto cadastrado</option>';
   if (placeholder) html = `<option value="">${esc(placeholder)}</option>` + html;
   html += legacy + inactive;
   const cats = [...PRODUCT_CATEGORIES, ...new Set(list.map((p) => p.category).filter((c) => !PRODUCT_CATEGORIES.includes(c)))];

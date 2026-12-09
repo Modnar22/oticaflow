@@ -178,6 +178,7 @@ export function normalizeProduct(p, fallbackOwner) {
     cost: Number(p.cost) || 0,
     stock: Math.max(0, Number(p.stock) || 0),
     minStock: Math.max(0, Number(p.minStock) || 0),
+    movements: Array.isArray(p.movements) ? p.movements : [],
     active: p.active !== false,
     ownerUserId: p.ownerUserId || fallbackOwner || 'u1'
   };

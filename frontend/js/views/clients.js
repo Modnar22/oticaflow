@@ -15,7 +15,8 @@ import { switchView } from '../ui/nav.js';
 import { toast, toastError } from '../ui/toast.js';
 import { renderSimulator } from './automations.js';
 import { renderFunnel, renderKpis, renderTimeline } from './dashboard.js';
-import { openProductModal } from './inventory.js';
+import { openProductModal, renderInventory } from './inventory.js';
+import { makeMovement } from '../domain/stock.js';
 import { fillProductPicker, lensCycleDays, pickedProduct } from './pickers.js';
 import { refreshRevenueViews, renderAll } from './render.js';
 
@@ -92,12 +93,31 @@ function openPurchaseModal(clientId) {
   const f = $('#purchaseForm');
   f.reset();
   f.date.value = todayIso();
+  f.amount.dataset.auto = '';
+  f.description.dataset.auto = '';
   fillProductPicker($('#purchaseProductSelect'), { selectedId: c.productId || '', legacyName: '', placeholder: 'Sem produto específico' });
   f.description.value = '';
   const ev = nextEvent(c);
   f.source.value = ev && PURCHASE_SOURCES[ev.automation] ? ev.automation : 'other';
   $('#purchaseClientName').textContent = c.name;
+  autofillPurchaseFromProduct();
   openModal('purchaseModal');
+}
+/* Ao escolher um produto, o valor (preço) e a descrição são preenchidos com o cadastro do item.
+   Se o usuário digitar por cima, o campo volta a ser manual (dataset.auto = ''). */
+function autofillPurchaseFromProduct() {
+  const f = $('#purchaseForm');
+  const { product: p } = pickedProduct(f.productId);
+  if (!p) return;
+  if (p.price > 0 && (!f.amount.value || f.amount.dataset.auto === '1')) {
+    f.amount.value = p.price;
+    f.amount.dataset.auto = '1';
+  }
+  const autoDesc = p.description ? String(p.description).slice(0, 80) : (p.sku ? `SKU ${p.sku}` : '');
+  if (autoDesc && (!f.description.value.trim() || f.description.dataset.auto === '1')) {
+    f.description.value = autoDesc;
+    f.description.dataset.auto = '1';
+  }
 }
 async function savePurchaseFromForm() {
   const f = $('#purchaseForm');
@@ -109,10 +129,20 @@ async function savePurchaseFromForm() {
     const prod = pickedProduct(f.productId);
     const note = f.description.value.trim();
     const description = prod.name ? (note ? `${prod.name} — ${note}` : prod.name) : note;
-    await api.purchases.create({ clientId: c.id, productId: prod.id, amount: Math.round(amount * 100) / 100, date: f.date.value || todayIso(), description: description.slice(0, 80), source: f.source.value });
+    const saleDate = f.date.value || todayIso();
+    await api.purchases.create({ clientId: c.id, productId: prod.id, amount: Math.round(amount * 100) / 100, date: saleDate, description: description.slice(0, 80), source: f.source.value });
+    // Baixa automática do estoque + registro no histórico de movimentações.
+    if (prod.product) {
+      const p = prod.product;
+      const newStock = Math.max(0, (Number(p.stock) || 0) - 1);
+      await api.products.update(p.id, {
+        stock: newStock,
+        movements: [makeMovement({ type: 'saida', qty: 1, reason: 'Venda registrada', date: saleDate, clientId: c.id, clientName: c.name }), ...(p.movements || [])]
+      });
+    }
     if (!c.returned) await api.clients.update(c.id, { returned: true });
   } catch (err) { toastError(err); return; }
-  forceCloseModal(); refreshRevenueViews(); renderClients();
+  forceCloseModal(); refreshRevenueViews(); renderClients(); renderInventory();
   toast(`Compra de ${money2(amount)} registrada para ${c.name}. Retorno marcado.`);
   purchaseClientId = null;
 }
@@ -168,8 +198,12 @@ async function submitClientForm(e) {
   const f = new FormData(e.target);
   const prod = pickedProduct(e.target.productId);
   if (!prod.name) { toast('Selecione o produto do Inventário', 'error'); return; }
+  const name = String(f.get('name') || '').replace(/[0-9]/g, '').trim();
+  if (!name) { toast('Informe o nome completo (sem números)', 'error'); return; }
+  const phone = String(f.get('phone') || '').replace(/\D/g, '').slice(0, 11);
+  if (phone.length < 10) { toast('Telefone deve ter DDD + número (10 ou 11 dígitos)', 'error'); return; }
   const data = {
-    name: f.get('name').trim(), phone: f.get('phone').trim(), city: f.get('city').trim() || 'Não informado',
+    name, phone, city: f.get('city').trim() || 'Não informado',
     type: f.get('type'), product: prod.name, productId: prod.id, purchaseDate: f.get('purchaseDate'), rxExpiry: f.get('rxExpiry'),
     lensEnd: f.get('lensEnd') || '', deliveryDate: f.get('deliveryDate') || f.get('purchaseDate'), channel: f.get('channel')
   };
@@ -226,11 +260,16 @@ export function bindClients() {
   $('#clientForm').addEventListener('submit', submitClientForm);
   $('#clientProductSelect').addEventListener('change', onClientProductChange);
   $('#clientForm').purchaseDate.addEventListener('change', onClientProductChange);
-  $('#purchaseProductSelect').addEventListener('change', () => {
-    const f = $('#purchaseForm');
-    const { product: p } = pickedProduct(f.productId);
-    if (p && p.price > 0 && !f.amount.value) f.amount.value = p.price;
-  });
+  // Nome: bloqueia números enquanto digita. Telefone: só dígitos, máximo 11.
+  const nameInput = $('#clientForm').name;
+  nameInput.addEventListener('input', () => { nameInput.value = nameInput.value.replace(/[0-9]/g, '').replace(/\s{2,}/g, ' '); });
+  const phoneInput = $('#clientForm').phone;
+  phoneInput.addEventListener('input', () => { phoneInput.value = phoneInput.value.replace(/\D/g, '').slice(0, 11); });
+  $('#purchaseProductSelect').addEventListener('change', autofillPurchaseFromProduct);
+  // Usuário digita por cima do valor/descrição automático: volta a ser manual.
+  const pf = $('#purchaseForm');
+  pf.amount.addEventListener('input', () => { pf.amount.dataset.auto = ''; });
+  pf.description.addEventListener('input', () => { pf.description.dataset.auto = ''; });
   // Lista vazia: atalho para o cadastro (cliente ou produto) a partir de qualquer formulário.
   document.addEventListener('click', (e) => {
     const go = e.target.closest('[data-picker-go]');

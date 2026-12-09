@@ -99,6 +99,17 @@ class ClientIn(Base):
     notes: Text = ""
 
 
+class StockMovement(Base):
+    """Entrada/saída de estoque registrada no histórico do produto."""
+    id: Text = ""
+    type: Annotated[Literal["entrada", "saida"], BeforeValidator(_lower)] = "entrada"
+    qty: Count = 1
+    date: IsoDate = Field(default_factory=_today)
+    reason: Text = ""
+    clientId: Optional[str] = None
+    clientName: Text = ""
+
+
 class ProductIn(Base):
     name: Name
     sku: Text = ""
@@ -109,6 +120,7 @@ class ProductIn(Base):
     cost: Money = 0
     stock: Count = 0
     minStock: Count = 0
+    movements: list[StockMovement] = Field(default_factory=list, max_length=5000)
     reminders: Text = "0"
     conversion: Text = "—"
     revenue: Text = "—"

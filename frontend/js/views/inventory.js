@@ -1,9 +1,11 @@
-/* Inventário: lista com filtros, cadastro/edição com foto, exclusão e exportação. */
+/* Inventário: lista com filtros, cadastro/edição com foto, exclusão, exportação e histórico de movimentações. */
 import { $, esc } from '../core/dom.js';
+import { fmt, todayIso } from '../core/dates.js';
 import { money2 } from '../core/format.js';
 import { api } from '../data/api.js';
 import { state } from '../data/state.js';
 import { PRODUCT_CATEGORIES } from '../domain/catalog.js';
+import { collectMovements, makeMovement } from '../domain/stock.js';
 import { owned } from '../domain/session.js';
 import { exportCsv, resizeImage } from '../ui/files.js';
 import { closeModal, openModal } from '../ui/modal.js';
@@ -60,6 +62,26 @@ function productRow(p) {
     </tr>`;
 }
 
+function renderMovementHistory() {
+  const body = $('#movementBody');
+  if (!body) return;
+  const moves = collectMovements(owned(state.products));
+  $('#movementCount').textContent = moves.length + (moves.length === 1 ? ' registro' : ' registros');
+  body.innerHTML = moves.slice(0, 50).map((m) => {
+    const saida = m.type === 'saida';
+    const origin = m.reason ? `${esc(m.reason)}${m.clientName ? ` • ${esc(m.clientName)}` : ''}` : '—';
+    return `<tr>
+      <td>${fmt(m.date)}</td>
+      <td><strong style="color:var(--ink)">${esc(m.productName)}</strong></td>
+      <td><span class="badge ${saida ? 'badge-warn' : 'badge-success'}">${saida ? 'Saída' : 'Entrada'}</span></td>
+      <td><strong style="color:var(--ink)">${saida ? '−' : '+'}${Number(m.qty) || 1} un.</strong></td>
+      <td>${origin}</td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="5" style="text-align:center;padding:24px;color:var(--muted-2)">Nenhuma movimentação registrada.</td></tr>';
+  const foot = $('#movementFoot');
+  if (foot) foot.textContent = moves.length > 50 ? `Mostrando os 50 registros mais recentes de ${moves.length}` : 'Atualizado a cada venda e ajuste de estoque';
+}
+
 export function renderInventory() {
   fillProductCategorySelect();
   const filterSel = $('#productCategoryFilter');
@@ -76,6 +98,7 @@ export function renderInventory() {
   $('#invNoPhoto').textContent = String(products.filter((p) => !p.photo).length);
   $('#navProductsCount').textContent = String(products.length);
   $('#inventoryCount').textContent = `${list.length} de ${products.length} produtos`;
+  renderMovementHistory();
 }
 
 export function openProductModal(id) {
@@ -117,6 +140,19 @@ async function saveProduct(e) {
     photo: pendingProductPhoto !== null ? pendingProductPhoto : (current?.photo || '')
   };
   const wasEdit = !!editingProductId;
+  // Diferença de estoque vira movimentação (entrada na reposição, saída no ajuste para baixo).
+  const prevStock = current ? Math.max(0, Number(current.stock) || 0) : 0;
+  if (data.stock !== prevStock) {
+    data.movements = [
+      makeMovement({
+        type: data.stock > prevStock ? 'entrada' : 'saida',
+        qty: Math.abs(data.stock - prevStock),
+        reason: wasEdit ? 'Ajuste manual de estoque' : 'Cadastro inicial',
+        date: todayIso()
+      }),
+      ...(Array.isArray(current?.movements) ? current.movements : [])
+    ];
+  }
   try {
     if (wasEdit) await api.products.update(editingProductId, data);
     else await api.products.create(data);
