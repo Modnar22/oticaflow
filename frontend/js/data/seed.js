@@ -12,6 +12,7 @@ export function defaultUserSettings(overrides = {}) {
   return {
     automations: { repurchase: true, rx: true, checkin: true, spa: true, referral: true },
     brand: { name: 'ÓticaFlow', logo: '' },
+    theme: 'azul',
     revenuePrevious: 0, sentPrevious: 0, returnPrevious: 0, monthlyLimit: 500,
     chartRange: '8 semanas', notifReadSig: '',
     ...overrides

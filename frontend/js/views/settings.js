@@ -7,9 +7,11 @@ import { integrationOn } from '../domain/channels.js';
 import { currentBrand, currentLogo, us } from '../domain/session.js';
 import { resizeImage } from '../ui/files.js';
 import { goIntegrations } from '../ui/nav.js';
+import { applyTheme, THEMES } from '../ui/theme.js';
 import { toast, toastError } from '../ui/toast.js';
 import { renderPreview, renderDispatches } from './automations.js';
-import { renderKpis } from './dashboard.js';
+import { renderAreaChart, renderFunnel, renderKpis } from './dashboard.js';
+import { renderReports } from './reports.js';
 import { applyBrand } from './shell.js';
 
 let pendingLogo = null;
@@ -42,9 +44,34 @@ function renderMetricsSettings() {
   const settings = us();
   Object.entries(METRIC_FIELDS).forEach(([id, key]) => { const el = $('#' + id); if (el) el.value = settings[key] || 0; });
 }
+/* Botões seletor de tema: mini-prévia (fundo, texto e cor) + nome. */
+function renderThemeList() {
+  const wrap = $('#themeList');
+  if (!wrap) return;
+  const active = us().theme || 'azul';
+  wrap.innerHTML = THEMES.map((t) => {
+    const v = t.vars;
+    return `<button type="button" class="theme-option" data-theme="${t.id}" aria-pressed="${t.id === active}" title="Tema ${esc(t.name)}">
+      <span class="theme-swatch" style="--sw-bg:${v['--bg']};--sw-sidebar:${v['--sidebar']};--sw-ink:${v['--ink']};--sw-muted:${v['--muted']};--sw-primary:${v['--primary']}">
+        <i class="sw-side"></i><i class="sw-ink"></i><i class="sw-muted"></i><i class="sw-btn"></i>
+      </span>
+      <strong>${esc(t.name)}</strong><small>${esc(t.desc)}</small>
+    </button>`;
+  }).join('');
+}
+async function chooseTheme(id) {
+  const before = us().theme || 'azul';
+  applyTheme(id);            // aplica na hora (feedback visual imediato)
+  try { await api.settings.update({ theme: id }); }
+  catch (err) { applyTheme(before); renderThemeList(); toastError(err); return; }
+  renderThemeList();
+  renderPreview(); renderDispatches(); renderKpis();
+  renderAreaChart(); renderFunnel(); renderReports();   // gráficos usam a cor do tema
+  toast(`Tema "${THEMES.find((t) => t.id === id)?.name || id}" aplicado`);
+}
 export function renderSettings() {
   $('#brandNameInput').value = currentBrand();
-  renderIntegrationSummary(); renderMetricsSettings();
+  renderIntegrationSummary(); renderMetricsSettings(); renderThemeList();
   const logo = currentLogo();
   $('#logoPreviewWrap').innerHTML = logo
     ? `<img src="${esc(logo)}" alt="Prévia da logo" />`
@@ -103,4 +130,8 @@ export function bindSettings() {
     if (b && !window.OticaIntegrations) toggleDemoIntegration(b.dataset.demoIntegration);
   });
   $('#saveMetricsBtn').addEventListener('click', saveMetrics);
+  $('#themeList').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-theme]');
+    if (btn) chooseTheme(btn.dataset.theme);
+  });
 }

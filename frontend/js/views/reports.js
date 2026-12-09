@@ -7,6 +7,7 @@ import {
 } from '../domain/metrics.js';
 import { currentBrand, owned, us } from '../domain/session.js';
 import { exportCsv } from '../ui/files.js';
+import { themeColor } from '../ui/theme.js';
 
 export function renderReports() {
   const rev = totalRevenue();
@@ -33,7 +34,7 @@ export function renderReports() {
   $('#donutWa').textContent = waPct + '%';
   $('#donutSms').textContent = smsPct + '%';
   const donut = $('#channelDonut');
-  if (donut) donut.style.background = wa + sms ? `conic-gradient(#25d366 0 ${waPct}%, #3b82f6 ${waPct}% 100%)` : '#e7ecf3';
+  if (donut) donut.style.background = wa + sms ? `conic-gradient(#25d366 0 ${waPct}%, ${themeColor('--primary') || '#3b82f6'} ${waPct}% 100%)` : (themeColor('--line') || '#e7ecf3');
 }
 
 export function renderProducts() {

@@ -5,9 +5,11 @@ import { api, useStore } from './data/api.js';
 import { localStore } from './data/store.local.js';
 import { detectServer, httpStore } from './data/store.http.js';
 import { runtime, state } from './data/state.js';
+import { us } from './domain/session.js';
 import { bindModals } from './ui/modal.js';
 import { bindNavigation, switchView } from './ui/nav.js';
 import { initSidebar } from './ui/sidebar.js';
+import { applyTheme, cachedTheme } from './ui/theme.js';
 import { toast } from './ui/toast.js';
 import { bindAlerts } from './views/alerts.js';
 import { bindAuth, offerImportIfNeeded, showLogin, showOnboarding } from './views/auth.js';
@@ -24,6 +26,9 @@ import { bindSpa } from './views/spa.js';
 import { bindUsers } from './views/users.js';
 
 const integrations = () => window.OticaIntegrations || null;
+
+// Tema cacheado aplicado já no carregamento do módulo (antes do boot e do primeiro paint do app).
+applyTheme(cachedTheme());
 
 function bindAll() {
   initSidebar();
@@ -45,6 +50,7 @@ function bindAll() {
 }
 
 function refreshShell() {
+  applyTheme(us().theme);   // tema do perfil (fonte: configurações)
   applyMode(); applyUser(); applyBrand(); renderSettings(); renderAll();
 }
 

@@ -14,6 +14,7 @@ import {
 import { automationList, isAutomationOn, owned, us } from '../domain/session.js';
 import { onViewEnter } from '../ui/nav.js';
 import { onLayoutChange } from '../ui/sidebar.js';
+import { themeColor } from '../ui/theme.js';
 import { toastError } from '../ui/toast.js';
 import { renderAutomations } from './automations.js';
 import { openClientDetail } from './clients.js';
@@ -135,7 +136,7 @@ export function renderFunnel() {
   const { returned } = returnStats();
   const buyers = new Set(owned(state.purchases).map((p) => p.clientId)).size;
   const rows = [
-    ['Lembretes enviados', sent, 100, '#3b82f6'],
+    ['Lembretes enviados', sent, 100, themeColor('--primary')],
     ['Clientes que retornaram', returned, Math.round(returned / total * 100), '#8b5cf6'],
     ['Clientes com compra registrada', buyers, Math.round(buyers / total * 100), '#10b981']
   ];
@@ -148,10 +149,12 @@ export function renderAreaChart() {
   const pts = values.map((v, i) => [pad + i * (w - pad * 2) / (values.length - 1), h - pad - (v / max) * (h - pad * 2)]);
   const line = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
   const area = line + ` L${w - pad} ${h} L${pad} ${h} Z`;
-  $('#areaChart').innerHTML = `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><defs><linearGradient id="areaGrad" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#3b82f6" stop-opacity=".28"/><stop offset="100%" stop-color="#3b82f6" stop-opacity="0"/></linearGradient></defs>
-    ${[0.25, 0.5, 0.75].map((f) => `<line x1="${pad}" x2="${w - pad}" y1="${h * f}" y2="${h * f}" stroke="#e8eef6" stroke-dasharray="4 4"/>`).join('')}
-    <path d="${area}" fill="url(#areaGrad)"/><path d="${line}" fill="none" stroke="#2563eb" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-    ${pts.map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="#fff" stroke="#2563eb" stroke-width="2"><title>${money(values[i])}</title></circle>`).join('')}
+  const primary = themeColor('--primary') || '#2563eb';
+  const grid = themeColor('--line') || '#e8eef6';
+  $('#areaChart').innerHTML = `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><defs><linearGradient id="areaGrad" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="${primary}" stop-opacity=".28"/><stop offset="100%" stop-color="${primary}" stop-opacity="0"/></linearGradient></defs>
+    ${[0.25, 0.5, 0.75].map((f) => `<line x1="${pad}" x2="${w - pad}" y1="${h * f}" y2="${h * f}" stroke="${grid}" stroke-dasharray="4 4"/>`).join('')}
+    <path d="${area}" fill="url(#areaGrad)"/><path d="${line}" fill="none" stroke="${primary}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    ${pts.map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="#fff" stroke="${primary}" stroke-width="2"><title>${money(values[i])}</title></circle>`).join('')}
     </svg>`;
 }
 

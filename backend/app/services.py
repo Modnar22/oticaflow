@@ -48,7 +48,7 @@ def automation_states(conn: sqlite3.Connection, user_id: str) -> dict[str, bool]
 
 # ---------------------------------------------------------------- configurações
 SHOP_DEFAULTS = {"monthlyLimit": 500}
-USER_DEFAULTS = {"sentBaseline": 0, "revenuePrevious": 0, "sentPrevious": 0, "returnPrevious": 0, "chartRange": "8 semanas", "notifReadSig": ""}
+USER_DEFAULTS = {"sentBaseline": 0, "revenuePrevious": 0, "sentPrevious": 0, "returnPrevious": 0, "chartRange": "8 semanas", "notifReadSig": "", "theme": "azul"}
 
 
 def get_settings(conn: sqlite3.Connection, shop_id: str, user_id: str) -> dict:
