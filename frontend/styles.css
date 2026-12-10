@@ -1012,3 +1012,7 @@ body.auth-locked .app-shell { visibility: hidden; }
 .birthday-main { flex: 1; min-width: 0; }
 .birthday-main small { display: block; color: var(--muted); font-size: 10px; }
 .modal-foot-split > div { display: flex; flex-wrap: wrap; gap: 6px; }
+/* Caixa aberto: borda avermelhada no item do menu, sem texto */
+.nav-item.cash-is-open { box-shadow: inset 0 0 0 1.5px rgba(239,68,68,.65); }
+.nav-item.cash-is-open .icon { color: #f87171; }
+.nav-item.cash-is-open.active { box-shadow: inset 2px 0 0 var(--primary), inset 0 0 0 1.5px rgba(239,68,68,.65); }

@@ -6,7 +6,7 @@ import { t } from '../core/i18n.js';
 import { money2 } from '../core/format.js';
 import { api } from '../data/api.js';
 import { isServer, state } from '../data/state.js';
-import { ORDER_FLOW, ORDER_ITEM_KINDS, ORDER_STATUS, PAYMENT_METHODS, PURCHASE_SOURCES } from '../domain/catalog.js';
+import { AUTOMATION_KEYWORDS, ORDER_FLOW, ORDER_ITEM_KINDS, ORDER_STATUS, PAYMENT_METHODS, PURCHASE_SOURCES } from '../domain/catalog.js';
 import { findClient } from '../domain/events.js';
 import { integrationOn } from '../domain/channels.js';
 import { deliver, sendManualWhatsapp, showSendError, templateForAutomation } from '../domain/messaging.js';
@@ -123,12 +123,25 @@ function setOrderFormMode(order) {
   $('#orderPayNow').hidden = !!order;
   $('#orderEditNote').hidden = !order;
 }
+/* Origem sugerida: o último lembrete/campanha enviado ao cliente nos últimos 90 dias.
+   Assim a venda entra como "receita recuperada" sem o vendedor precisar lembrar de marcar. */
+export function suggestedSource(clientId) {
+  if (!clientId) return 'other';
+  const since = new Date(); since.setDate(since.getDate() - 90);
+  const limit = since.toISOString().slice(0, 10);
+  const last = owned(state.dispatches || []).filter((d) => d.clientId === clientId && String(d.date || '') >= limit)
+    .sort((a, b) => String(b.date).localeCompare(String(a.date)))
+    .map((d) => Object.keys(AUTOMATION_KEYWORDS).find((k) => PURCHASE_SOURCES[k] && String(d.automation || '').includes(AUTOMATION_KEYWORDS[k])))
+    .find(Boolean);
+  return last || 'other';
+}
 export function openNewOrder(clientId = '') {
   const f = $('#orderForm');
   f.reset();
   setOrderFormMode(null);
   fillClientPicker(f.clientId, { selectedId: clientId, placeholder: t('Selecione o cliente') });
   f.date.value = todayIso();
+  f.source.value = suggestedSource(clientId);
   $('#orderMethod').innerHTML = methodOptions('pix');
   $('#orderItems').innerHTML = '';
   forceCloseModal();
@@ -402,6 +415,7 @@ function exportOrders() {
 }
 
 export function bindOrders() {
+  $('#orderForm').clientId.addEventListener('change', (e) => { if (!editingOrderId) $('#orderForm').source.value = suggestedSource(e.target.value); });
   $('#newOrder').addEventListener('click', () => openNewOrder());
   $('#exportOrders').addEventListener('click', exportOrders);
   $('#orderSearch').addEventListener('input', renderOrders);

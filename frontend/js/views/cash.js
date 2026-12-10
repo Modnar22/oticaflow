@@ -25,9 +25,14 @@ function current() {
 }
 
 export function renderCash() {
-  const nav = $('#navCashState');
+  // Caixa aberto: só uma borda avermelhada no item do menu (o texto fica para leitores de tela)
+  const nav = document.querySelector('.nav-item[data-view="cash"]');
   const open = openSession();
-  if (nav) { nav.hidden = !open; nav.textContent = t('aberto'); }
+  if (nav) {
+    nav.classList.toggle('cash-is-open', !!open);
+    nav.title = open ? t('Caixa aberto') : '';
+    if (open) nav.setAttribute('aria-label', `${t('Caixa')} (${t('aberto')})`); else nav.removeAttribute('aria-label');
+  }
   if (!$('#view-cash')) return;
   const s = current();
   const stale = open && open.date !== todayIso();

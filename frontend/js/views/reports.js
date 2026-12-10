@@ -4,17 +4,31 @@ import { t } from '../core/i18n.js';
 import { money, money2, pctChange, pctLabel, slugUpper } from '../core/format.js';
 import { state } from '../data/state.js';
 import {
-  channelSplit, monthRevenue, monthlyLimit, productMetrics, returnStats, revenueEntries, sentThisMonth, totalRevenue, totalSent
-} from '../domain/metrics.js';
+  channelSplit, monthRevenue, monthlyLimit, productMetrics, returnStats, revenueEntries, sentThisMonth, totalRevenue, totalSent, recoveredPurchases } from '../domain/metrics.js';
 import { currentBrand, owned, us } from '../domain/session.js';
+import { PURCHASE_SOURCES } from '../domain/catalog.js';
 import { exportCsv } from '../ui/files.js';
 import { themeColor } from '../ui/theme.js';
+
+/* Receita recuperada por origem (lembrete/campanha), em barras. */
+function renderSourceBreakdown(entries) {
+  const wrap = $('#sourceBreakdown');
+  if (!wrap) return;
+  const by = {};
+  entries.forEach((e) => { by[e.source] = (by[e.source] || 0) + e.amount; });
+  const rows = Object.entries(by).sort((a, b) => b[1] - a[1]);
+  const max = Math.max(1, ...rows.map((r) => r[1]));
+  const primary = themeColor('--primary') || '#2563eb';
+  wrap.innerHTML = rows.map(([src, v]) => `<div class="funnel-row"><div class="funnel-row-top"><span>${esc(t(PURCHASE_SOURCES[src] || src))}</span><b>${money(v)}</b></div>
+    <div class="funnel-bar"><span style="width:${Math.max(2, v / max * 100)}%;background:${primary}"></span></div></div>`).join('')
+    || `<p class="muted-text">${t('Nenhuma venda recuperada ainda. Ao lançar uma venda, a origem é sugerida pelo último lembrete enviado ao cliente.')}</p>`;
+}
 
 export function renderReports() {
   const rev = totalRevenue();
   const sent = totalSent();
   const { returned } = returnStats();
-  const purchases = owned(state.purchases);
+  const purchases = recoveredPurchases();
   const entries = revenueEntries();
   const ticket = entries.length ? rev / entries.length : 0;
   const { wa, total } = channelSplit();
@@ -23,6 +37,7 @@ export function renderReports() {
 
   $('#reportRevenue').textContent = money(rev);
   $('#reportRevenueDelta').textContent = prev ? t('{pct} no mês vs. período anterior', { pct: pctLabel(pctChange(monthRevenue(), prev)) }) : (purchases.length === 1 ? t('{n} compra registrada', { n: purchases.length }) : t('{n} compras registradas', { n: purchases.length }));
+  renderSourceBreakdown(entries);
   $('#reportReturned').textContent = String(returned);
   $('#reportReturnedSub').textContent = t('de {n} lembretes', { n: sent });
   $('#reportTicket').textContent = money2(ticket);

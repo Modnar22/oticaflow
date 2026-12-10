@@ -21,7 +21,7 @@ export const SEED_TEMPLATES = [
 
 export const AUTOMATION_BY_TEMPLATE = { reposicao: 'repurchase', renovacao: 'rx', checkin: 'checkin', spa: 'spa', indicacao: 'referral', ready: 'ready', aniversario: 'birthday' };
 export const AUTOMATION_KEYWORDS = { repurchase: 'Reposição', rx: 'Renovação', checkin: 'Check-in', spa: 'Spa', referral: 'Indicação', ready: 'Óculos prontos', birthday: 'Aniversário' };
-export const PURCHASE_SOURCES = { repurchase: 'Reposição de lentes', rx: 'Renovação de receita', spa: 'Spa dos Óculos', referral: 'Indicação', payment: 'Pagamento online', other: 'Outra' };
+export const PURCHASE_SOURCES = { repurchase: 'Reposição de lentes', rx: 'Renovação de receita', spa: 'Spa dos Óculos', referral: 'Indicação', birthday: 'Aniversário', payment: 'Pagamento online', other: 'Balcão / espontânea' };
 export const CHANNEL_LABELS = { whatsapp: 'WhatsApp', google: 'Google Business', payments: 'Pagamentos' };
 export const PRODUCT_CATEGORIES = ['Lentes de contato', 'Óculos de grau', 'Óculos de sol', 'Cuidados', 'Acessórios'];
 export const CATEGORY_IMAGES = {

@@ -10,8 +10,7 @@ import { resolveChannel } from '../domain/channels.js';
 import { activeAlerts, alertAgo, clientEvents, findClient } from '../domain/events.js';
 import {
   currentRange, messageDispatches, monthRevenue, monthlyLimit, returnStats, revenueBuckets,
-  revenueEntries, sentThisMonth, totalSent
-} from '../domain/metrics.js';
+  revenueEntries, sentThisMonth, totalSent, recoveredPurchases } from '../domain/metrics.js';
 import { automationList, isAutomationOn, owned, us } from '../domain/session.js';
 import { onViewEnter } from '../ui/nav.js';
 import { onLayoutChange } from '../ui/sidebar.js';
@@ -70,7 +69,7 @@ function renderKpiCards() {
   $('#chartTotal').textContent = money(buckets.reduce((a, b) => a + b, 0));
   const chartDelta = $('#chartDelta');
   if (chartDelta) { chartDelta.classList.remove('up', 'down'); chartDelta.classList.add('neutral'); chartDelta.textContent = currentRange() === '30 dias' ? 'últimos 30 dias' : 'últimas 8 semanas'; }
-  const purchases = owned(state.purchases).length;
+  const purchases = recoveredPurchases().length;
   const conv = dispatches.length ? Math.round(purchases / dispatches.length * 1000) / 10 : 0;
   $('#funnelInsight').textContent = conv.toLocaleString(locale(), { maximumFractionDigits: 1 }) + '%';
 
@@ -88,7 +87,6 @@ function renderCounters() {
   $('#navAlertsCount').textContent = String(alerts.length);
   $('#navClientsCount').textContent = String(clients.length);
   $('#alertOpenCount').textContent = String(alerts.length);
-  $('#alertBadge').textContent = String(alerts.length);
   const active = automationList().filter((a) => a.on).length;
   $('#autoStatus').textContent = active === 1 ? t('{n} ativa', { n: active }) : t('{n} ativas', { n: active });
   $('#sideCardText').textContent = t('{a} automações ativas monitorando {n} cliente(s).', { a: active, n: clients.length });
@@ -140,21 +138,6 @@ export function renderFunnel() {
     ['Clientes com compra registrada', buyers, Math.round(buyers / total * 100), '#10b981']
   ];
   $('#funnel').innerHTML = rows.map(([label, value, pct, color]) => `<div class="funnel-row"><div class="funnel-row-top"><span>${label}</span><b>${value}</b></div><div class="funnel-bar"><span style="width:${Math.max(2, pct)}%;background:linear-gradient(90deg,${color}99,${color})"></span></div></div>`).join('');
-}
-
-export function renderAreaChart() {
-  const values = revenueBuckets('8 semanas');
-  const max = Math.max(...values, 1) * 1.1, w = 600, h = 190, pad = 12;
-  const pts = values.map((v, i) => [pad + i * (w - pad * 2) / (values.length - 1), h - pad - (v / max) * (h - pad * 2)]);
-  const line = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
-  const area = line + ` L${w - pad} ${h} L${pad} ${h} Z`;
-  const primary = themeColor('--primary') || '#2563eb';
-  const grid = themeColor('--line') || '#e8eef6';
-  $('#areaChart').innerHTML = `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><defs><linearGradient id="areaGrad" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="${primary}" stop-opacity=".28"/><stop offset="100%" stop-color="${primary}" stop-opacity="0"/></linearGradient></defs>
-    ${[0.25, 0.5, 0.75].map((f) => `<line x1="${pad}" x2="${w - pad}" y1="${h * f}" y2="${h * f}" stroke="${grid}" stroke-dasharray="4 4"/>`).join('')}
-    <path d="${area}" fill="url(#areaGrad)"/><path d="${line}" fill="none" stroke="${primary}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-    ${pts.map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="#fff" stroke="${primary}" stroke-width="2"><title>${money(values[i])}</title></circle>`).join('')}
-    </svg>`;
 }
 
 export function renderTimeline() {

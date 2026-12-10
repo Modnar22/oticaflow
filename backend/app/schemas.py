@@ -273,7 +273,7 @@ class PurchaseIn(Base):
     amount: Money = 0
     date: IsoDate = Field(default_factory=_today)
     description: Text = ""
-    source: Annotated[Literal["repurchase", "rx", "spa", "referral", "payment", "other"], BeforeValidator(_lower)] = "other"
+    source: Annotated[Literal["repurchase", "rx", "spa", "referral", "birthday", "payment", "other"], BeforeValidator(_lower)] = "other"
 
 
 OrderStatus = Literal["aguardando", "laboratorio", "montagem", "pronto", "entregue", "cancelado"]
@@ -311,7 +311,7 @@ class OrderIn(Base):
     date: IsoDate = Field(default_factory=_today)
     expectedDate: IsoDate = ""
     lab: Text = ""
-    source: Annotated[Literal["repurchase", "rx", "spa", "referral", "payment", "other"], BeforeValidator(_lower)] = "other"
+    source: Annotated[Literal["repurchase", "rx", "spa", "referral", "birthday", "payment", "other"], BeforeValidator(_lower)] = "other"
     items: list[OrderItem] = Field(min_length=1, max_length=50)
     discount: Money = 0
     subtotal: Money = 0

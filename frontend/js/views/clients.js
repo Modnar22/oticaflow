@@ -20,13 +20,11 @@ import { renderSimulator } from './automations.js';
 import { IMPORT_COLUMNS, bindClientImport } from './clientImport.js';
 import { renderFunnel, renderKpis, renderTimeline } from './dashboard.js';
 import { openProductModal, renderInventory } from './inventory.js';
-import { makeMovement } from '../domain/stock.js';
 import { fillProductPicker, lensCycleDays, pickedProduct } from './pickers.js';
 import { refreshRevenueViews, renderAll } from './render.js';
 
 let editingClientId = null;
 let detailId = null;
-let purchaseClientId = null;
 export function currentDetailId() { return detailId; }
 
 export function renderClients() {
@@ -61,8 +59,8 @@ function detailTimeline(c) {
   const ev = nextEvent(c);
   const purchases = owned(state.purchases).filter((p) => p.clientId === c.id).sort((a, b) => String(b.date).localeCompare(String(a.date)));
   return [
-    ...purchases.map((p) => ({ icon: 'i-trending', tone: 'green', title: `Compra registrada • ${money2(p.amount)}`, sub: `${p.description || PURCHASE_SOURCES[p.source] || 'Compra'} • ${fmtFull(p.date)}`, time: PURCHASE_SOURCES[p.source] || '' })),
-    { icon: 'i-check-circle', tone: 'green', title: 'Compra original', sub: c.purchaseDate ? fmtFull(c.purchaseDate) : '—', time: 'Concluído' },
+    ...purchases.map((p) => ({ icon: 'i-trending', tone: 'green', title: `${/^OS #\d+/.test(p.description || '') ? t('Venda') + ' ' + p.description.match(/^OS #\d+/)[0] : t('Compra registrada')} • ${money2(p.amount)}`, sub: `${p.description || PURCHASE_SOURCES[p.source] || 'Compra'} • ${fmtFull(p.date)}`, time: PURCHASE_SOURCES[p.source] || '' })),
+    ...(purchases.some((p) => p.date === c.purchaseDate) ? [] : [{ icon: 'i-check-circle', tone: 'green', title: 'Compra original', sub: c.purchaseDate ? fmtFull(c.purchaseDate) : '—', time: 'Concluído' }]),
     ...(c.deliveryDate ? [{ icon: 'i-message', tone: 'violet', title: 'Check-in de adaptação (7 dias)', sub: isAutomationOn('checkin') ? 'Disparado automaticamente após a entrega' : 'Automação pausada', time: fmt(shiftIso(c.deliveryDate, 7)) }] : []),
     { icon: 'i-refresh', tone: 'blue', title: ev ? ev.type : 'Próximo lembrete', sub: ev ? 'Lembrete automático agendado' : 'Sem lembrete pendente', time: ev ? relLabel(ev.date) : '—' }
   ];
@@ -99,67 +97,6 @@ export function openClientDetail(id) {
   }
   styleManualWaButton($('#detailWa'), $('#detailSend'), c);
   openModal('detailModal');
-}
-
-/* ---------- Compra registrada ---------- */
-function openPurchaseModal(clientId) {
-  const c = findClient(clientId); if (!c) return;
-  purchaseClientId = clientId;
-  const f = $('#purchaseForm');
-  f.reset();
-  f.date.value = todayIso();
-  f.amount.dataset.auto = '';
-  f.description.dataset.auto = '';
-  fillProductPicker($('#purchaseProductSelect'), { selectedId: c.productId || '', legacyName: '', placeholder: 'Sem produto específico' });
-  f.description.value = '';
-  const ev = nextEvent(c);
-  f.source.value = ev && PURCHASE_SOURCES[ev.automation] ? ev.automation : 'other';
-  $('#purchaseClientName').textContent = c.name;
-  autofillPurchaseFromProduct();
-  openModal('purchaseModal');
-}
-/* Ao escolher um produto, o valor (preço) e a descrição são preenchidos com o cadastro do item.
-   Se o usuário digitar por cima, o campo volta a ser manual (dataset.auto = ''). */
-function autofillPurchaseFromProduct() {
-  const f = $('#purchaseForm');
-  const { product: p } = pickedProduct(f.productId);
-  if (!p) return;
-  if (p.price > 0 && (!f.amount.value || f.amount.dataset.auto === '1')) {
-    f.amount.value = p.price;
-    f.amount.dataset.auto = '1';
-  }
-  const autoDesc = p.description ? String(p.description).slice(0, 80) : (p.sku ? `SKU ${p.sku}` : '');
-  if (autoDesc && (!f.description.value.trim() || f.description.dataset.auto === '1')) {
-    f.description.value = autoDesc;
-    f.description.dataset.auto = '1';
-  }
-}
-async function savePurchaseFromForm() {
-  const f = $('#purchaseForm');
-  const amount = Number(f.amount.value);
-  if (!(amount > 0)) { toast('Informe o valor da compra', 'error'); return; }
-  const c = findClient(purchaseClientId);
-  if (!c) { toast('Cliente não encontrado', 'error'); return; }
-  try {
-    const prod = pickedProduct(f.productId);
-    const note = f.description.value.trim();
-    const description = prod.name ? (note ? `${prod.name} — ${note}` : prod.name) : note;
-    const saleDate = f.date.value || todayIso();
-    await api.purchases.create({ clientId: c.id, productId: prod.id, amount: Math.round(amount * 100) / 100, date: saleDate, description: description.slice(0, 80), source: f.source.value });
-    // Baixa automática do estoque + registro no histórico de movimentações.
-    if (prod.product) {
-      const p = prod.product;
-      const newStock = Math.max(0, (Number(p.stock) || 0) - 1);
-      await api.products.update(p.id, {
-        stock: newStock,
-        movements: [makeMovement({ type: 'saida', qty: 1, reason: 'Venda registrada', date: saleDate, clientId: c.id, clientName: c.name }), ...(p.movements || [])]
-      });
-    }
-    if (!c.returned) await api.clients.update(c.id, { returned: true });
-  } catch (err) { toastError(err); return; }
-  forceCloseModal(); refreshRevenueViews(); renderClients(); renderInventory();
-  toast(`Compra de ${money2(amount)} registrada para ${c.name}. Retorno marcado.`);
-  purchaseClientId = null;
 }
 
 /* ---------- Cadastro / edição ---------- */
@@ -347,8 +284,8 @@ async function toggleReturn(c) {
   let rec;
   try { rec = await api.clients.update(c.id, { returned: !c.returned }); } catch (err) { toastError(err); return; }
   forceCloseModal(); renderClients(); renderFunnel();
-  toast(rec.returned ? 'Retorno registrado. Use "Registrar compra" para lançar o valor.' : 'Retorno desmarcado', 'info',
-    rec.returned ? { label: 'Registrar compra', onClick: () => openPurchaseModal(c.id) } : null);
+  toast(rec.returned ? 'Retorno registrado. Lance a venda para o valor entrar no caixa e nos relatórios.' : 'Retorno desmarcado', 'info',
+    rec.returned ? { label: t('Nova venda'), onClick: () => { switchView('orders'); import('./orders.js').then((m) => m.openNewOrder(c.id)); } } : null);
 }
 
 export function bindClients() {
@@ -361,11 +298,6 @@ export function bindClients() {
   nameInput.addEventListener('input', () => { nameInput.value = nameInput.value.replace(/[0-9]/g, '').replace(/\s{2,}/g, ' '); });
   const phoneInput = $('#clientForm').phone;
   phoneInput.addEventListener('input', () => { phoneInput.value = phoneInput.value.replace(/\D/g, '').slice(0, 11); });
-  $('#purchaseProductSelect').addEventListener('change', autofillPurchaseFromProduct);
-  // Usuário digita por cima do valor/descrição automático: volta a ser manual.
-  const pf = $('#purchaseForm');
-  pf.amount.addEventListener('input', () => { pf.amount.dataset.auto = ''; });
-  pf.description.addEventListener('input', () => { pf.description.dataset.auto = ''; });
   // Lista vazia: atalho para o cadastro (cliente ou produto) a partir de qualquer formulário.
   document.addEventListener('click', (e) => {
     const go = e.target.closest('[data-picker-go]');
@@ -378,9 +310,7 @@ export function bindClients() {
   $('#detailSend').addEventListener('click', () => { const c = findClient(detailId); if (c) sendReminder(c); });
   $('#detailWa').addEventListener('click', () => { const c = findClient(detailId); if (c) sendReminderManual(c); });
   $('#detailReturn').addEventListener('click', () => { const c = findClient(detailId); if (c) toggleReturn(c); });
-  $('#detailPurchase').addEventListener('click', () => openPurchaseModal(detailId));
   $('#detailNewOrder').addEventListener('click', () => { const id = detailId; switchView('orders'); import('./orders.js').then((m) => m.openNewOrder(id)); });
-  $('#purchaseForm').addEventListener('submit', (e) => { e.preventDefault(); savePurchaseFromForm(); });
   $('#detailEdit').addEventListener('click', () => openClientEdit(detailId));
   $('#detailDelete').addEventListener('click', () => deleteClient(detailId));
   $('#clientSearch').addEventListener('input', renderClients);

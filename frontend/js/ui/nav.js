@@ -25,7 +25,7 @@ export function switchView(view, opts = {}) {
 export function goIntegrations() {
   closeModal();
   if (document.getElementById('view-integrations')) switchView('integrations');
-  else { switchView('settings'); setTimeout(() => $('#integrationSummaryCard')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60); }
+  else switchView('settings');
 }
 
 export function bindNavigation() {

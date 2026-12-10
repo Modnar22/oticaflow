@@ -1155,5 +1155,19 @@ export default {
   'Enviar parabéns': 'Send wishes',
   'Parabéns enviado': 'Wishes sent',
   'Parabéns enviado para {nome}.': 'Birthday wishes sent to {nome}.',
-  'Feliz aniversário': 'Happy birthday'
+  'Feliz aniversário': 'Happy birthday',
+
+  /* ---------------- revisão: caixa aberto, origem da venda ---------------- */
+  'Caixa aberto': 'Register open',
+  'Gatilhos automáticos trabalhando para trazer receita previsível à sua ótica.': 'Automatic triggers working to bring predictable revenue to your store.',
+  'Venda': 'Sale',
+  'Compra registrada': 'Recorded purchase',
+  'Retorno registrado. Lance a venda para o valor entrar no caixa e nos relatórios.': 'Return recorded. Record the sale so the amount goes into the register and reports.',
+
+  /* ---------------- revisão: telas sem repetição ---------------- */
+  'Clientes para ligar': 'Clients to call',
+  'Receita por origem': 'Revenue by source',
+  'De qual lembrete ou campanha veio cada venda recuperada': 'Which reminder or campaign each recovered sale came from',
+  'Nenhuma venda recuperada ainda. Ao lançar uma venda, a origem é sugerida pelo último lembrete enviado ao cliente.': 'No recovered sales yet. When you record a sale, the source is suggested from the last reminder sent to the client.',
+  'Conta como recuperada a venda cuja origem é um lembrete ou campanha (a origem é sugerida na venda).': 'A sale counts as recovered when its source is a reminder or campaign (the source is suggested on the sale).'
 };

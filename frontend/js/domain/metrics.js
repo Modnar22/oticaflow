@@ -11,8 +11,10 @@ export function sentThisMonth() { const m = monthKey(); return messageDispatches
 export function monthlyLimit() { return Math.max(1, Number(us().monthlyLimit) || 500); }
 export function totalSent() { return messageDispatches().length; }
 
+/* Compras atribuídas a um lembrete ou campanha. Venda de balcão (origem "other") é faturamento, não receita recuperada. */
+export const recoveredPurchases = () => owned(state.purchases).filter((p) => (p.source || 'other') !== 'other');
 export function revenueEntries() {
-  const list = owned(state.purchases).map((p) => ({ date: p.date, amount: Number(p.amount) || 0, source: p.source || 'other' }));
+  const list = recoveredPurchases().map((p) => ({ date: p.date, amount: Number(p.amount) || 0, source: p.source || 'other' }));
   owned(state.spa).forEach((s) => { if (Number(s.saleValue) > 0 && s.date) list.push({ date: s.date, amount: Number(s.saleValue), source: 'spa' }); });
   return list;
 }
@@ -55,7 +57,7 @@ export function productMetrics(p) {
   const ids = new Set(clients.map((c) => c.id));
   const names = new Set(clients.map((c) => c.name));
   const ds = messageDispatches().filter((d) => (d.clientId ? ids.has(d.clientId) : names.has(d.client)));
-  const amount = owned(state.purchases).filter((b) => ids.has(b.clientId)).reduce((s, b) => s + (Number(b.amount) || 0), 0);
+  const amount = recoveredPurchases().filter((b) => ids.has(b.clientId)).reduce((s, b) => s + (Number(b.amount) || 0), 0);
   const returned = clients.filter((c) => c.returned).length;
   return {
     reminders: String(ds.length),

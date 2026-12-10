@@ -82,7 +82,7 @@
       <button class="nav-item active" data-view="dashboard"><svg class="icon"><use href="#i-grid"></use></svg><span>Visão geral</span></button>
       <button class="nav-item" data-view="clients"><svg class="icon"><use href="#i-users"></use></svg><span>Clientes</span><em class="nav-count" id="navClientsCount">0</em></button>
       <button class="nav-item" data-view="orders"><svg class="icon"><use href="#i-cart"></use></svg><span>Vendas</span><em class="nav-count" id="navOrdersCount" hidden>0</em></button>
-      <button class="nav-item" data-view="cash"><svg class="icon"><use href="#i-wallet"></use></svg><span>Caixa</span><em class="nav-count" id="navCashState" hidden>aberto</em></button>
+      <button class="nav-item" data-view="cash"><svg class="icon"><use href="#i-wallet"></use></svg><span>Caixa</span></button>
       <button class="nav-item" data-view="inventory"><svg class="icon"><use href="#i-box"></use></svg><span>Inventário</span><em class="nav-count" id="navProductsCount">0</em></button>
       <button class="nav-item" data-view="spa"><svg class="icon"><use href="#i-sparkles"></use></svg><span>Spa dos Óculos</span></button>
       <button class="nav-item" data-view="referrals"><svg class="icon"><use href="#i-gift"></use></svg><span>Indicações</span></button>
@@ -93,7 +93,7 @@
 
     <div class="side-label">AUTOMAÇÕES</div>
     <nav class="side-nav">
-      <button class="nav-item" data-view="automations"><svg class="icon"><use href="#i-refresh"></use></svg><span>Motor de recompra</span></button>
+      <button class="nav-item" data-view="automations"><svg class="icon"><use href="#i-refresh"></use></svg><span>Automações</span></button>
       <button class="nav-item" data-view="alerts"><svg class="icon"><use href="#i-alert"></use></svg><span>Alertas de atendimento</span><em class="nav-count danger" id="navAlertsCount">0</em></button>
     </nav>
 
@@ -146,7 +146,6 @@
             <p>Sua ótica está faturando mesmo depois do cliente sair da loja.</p>
           </div>
           <div class="head-actions">
-            <button class="btn btn-ghost" data-goto="automations">Ver automações</button>
             <button class="btn btn-primary" data-action="new-client"><svg class="icon"><use href="#i-plus"></use></svg> Novo cliente</button>
           </div>
         </div>
@@ -220,7 +219,7 @@
           <div class="card funnel-card">
             <div class="card-head"><div><h3>Funil de recuperação</h3><p>Do lembrete enviado à compra registrada</p></div><span class="badge badge-info"><svg class="icon"><use href="#i-activity"></use></svg> Ao vivo</span></div>
             <div class="funnel" id="funnel"></div>
-            <div class="funnel-insight"><span class="insight-icon"><svg class="icon"><use href="#i-info"></use></svg></span><p><strong>Conversão:</strong> compras registradas por lembrete enviado: <b id="funnelInsight">—</b>. A receita só entra quando você registra a compra no histórico do cliente.</p></div>
+            <div class="funnel-insight"><span class="insight-icon"><svg class="icon"><use href="#i-info"></use></svg></span><p><strong>Conversão:</strong> compras registradas por lembrete enviado: <b id="funnelInsight">—</b>. Conta como recuperada a venda cuja origem é um lembrete ou campanha (a origem é sugerida na venda).</p></div>
           </div>
         </div>
 
@@ -405,8 +404,8 @@
       <!-- ======== VIEW: AUTOMATIONS ======== -->
       <section class="view" id="view-automations">
         <div class="page-head">
-          <div><span class="eyebrow">MOTOR DE RECOMPRA E RENOVAÇÃO</span><h1>Automações</h1><p>Cinco gatilhos trabalhando para trazer receita previsível à sua ótica.</p></div>
-          <div class="head-actions"><span class="badge badge-success"><svg class="icon"><use href="#i-check-circle"></use></svg> <span id="autoStatus">—</span></span><button class="btn btn-primary" data-action="new-client"><svg class="icon"><use href="#i-users"></use></svg> Cadastrar cliente</button></div>
+          <div><span class="eyebrow">MOTOR DE RECOMPRA E RENOVAÇÃO</span><h1>Automações</h1><p>Gatilhos automáticos trabalhando para trazer receita previsível à sua ótica.</p></div>
+          <div class="head-actions"><span class="badge badge-success"><svg class="icon"><use href="#i-check-circle"></use></svg> <span id="autoStatus">—</span></span></div>
         </div>
 
         <div class="automation-grid" id="automationGrid"></div>
@@ -450,7 +449,7 @@
       <section class="view" id="view-alerts">
         <div class="page-head">
           <div><span class="eyebrow">PÓS-VENDA QUE PROTEGE SUA NOTA</span><h1>Alertas de atendimento</h1><p>Desconforto detectado no check-in de 7 dias: ligue antes do cliente reclamar.</p></div>
-          <div class="head-actions"><button class="btn btn-ghost" id="newCheckin"><svg class="icon"><use href="#i-plus"></use></svg> Registrar check-in</button><button class="btn btn-primary" data-action="new-client"><svg class="icon"><use href="#i-plus"></use></svg> Novo cliente</button></div>
+          <div class="head-actions"><button class="btn btn-primary" id="newCheckin"><svg class="icon"><use href="#i-plus"></use></svg> Registrar check-in</button></div>
         </div>
         <div class="mini-stats">
           <div class="card mini-stat alert-stat"><span>Alertas vermelhos</span><strong id="alertOpenCount">—</strong><small>aguardando ligação</small></div>
@@ -458,7 +457,7 @@
           <div class="card mini-stat"><span>Positivos</span><strong id="checkinPositive">—</strong><small>indicação disparada</small></div>
           <div class="card mini-stat"><span>Estornos evitados</span><strong id="checkinRefunds">—</strong><small>neste mês</small></div>
         </div>
-        <h3 class="section-title">Alertas vermelhos <span class="badge badge-danger" id="alertBadge">0</span></h3>
+        <h3 class="section-title">Clientes para ligar</h3>
         <div class="alerts-list" id="alertsList"></div>
         <h3 class="section-title">Check-ins registrados <span class="badge badge-success" id="positiveBadge">0</span><small class="section-hint">clique para editar</small></h3>
         <div class="positive-list" id="positiveList"></div>
@@ -535,8 +534,8 @@
         </div>
         <div class="grid-2">
           <div class="card chart-card">
-            <div class="card-head"><div><h3>Evolução da receita</h3><p>Receita recuperada por semana</p></div></div>
-            <div class="area-chart" id="areaChart"></div>
+            <div class="card-head"><div><h3>Receita por origem</h3><p>De qual lembrete ou campanha veio cada venda recuperada</p></div></div>
+            <div class="funnel source-breakdown" id="sourceBreakdown"></div>
           </div>
           <div class="card">
             <div class="card-head"><div><h3>Canais de disparo</h3><p>Onde o cliente mais responde</p></div></div>
@@ -582,11 +581,6 @@
               </label>
               <button class="link-btn" id="removeLogo" type="button">Remover logotipo e voltar ao ícone padrão</button>
             </div>
-          </div>
-          <div class="card settings-card" id="integrationSummaryCard">
-            <div class="card-head"><div><h3>Canais e integrações</h3><p>Status de cada canal usado pelos envios</p></div><button type="button" class="btn btn-primary btn-sm" id="manageIntegrations"><svg class="icon"><use href="#i-link"></use></svg> Gerenciar integrações</button></div>
-            <div class="integration-list" id="integrationSummary"></div>
-            <div class="sim-note" style="margin:16px 22px 0"><svg class="icon"><use href="#i-info"></use></svg><p id="integrationSummaryNote">—</p></div>
           </div>
           <div class="card settings-card">
             <div class="card-head"><div><h3>Parâmetros dos indicadores</h3><p>Baselines usados nos deltas e no limite mensal</p></div></div>
@@ -652,7 +646,7 @@
         <label class="field"><span>Data da venda</span><input type="date" name="date" required /></label>
         <label class="field"><span>Previsão de entrega</span><input type="date" name="expectedDate" /></label>
         <label class="field"><span>Laboratório</span><input name="lab" maxlength="120" placeholder="Ex.: Lab Visão" /></label>
-        <label class="field"><span>Origem da venda</span><select name="source"><option value="other">Balcão / espontânea</option><option value="repurchase">Reposição de lentes</option><option value="rx">Renovação de receita</option><option value="spa">Spa dos Óculos</option><option value="referral">Indicação</option></select><small class="field-hint">Mostra nos relatórios quanto as automações trouxeram.</small></label>
+        <label class="field"><span>Origem da venda</span><select name="source"><option value="other">Balcão / espontânea</option><option value="repurchase">Reposição de lentes</option><option value="rx">Renovação de receita</option><option value="spa">Spa dos Óculos</option><option value="referral">Indicação</option><option value="birthday">Aniversário</option></select><small class="field-hint">Mostra nos relatórios quanto as automações trouxeram.</small></label>
       </div>
       <h3 class="form-section-title">Itens</h3>
       <div class="order-items" id="orderItems"></div>
@@ -773,7 +767,7 @@
       <div class="detail-orders" id="detailOrders"></div>
       <h3 class="section-title">Linha do tempo</h3>
       <div class="timeline detail-timeline" id="detailTimeline"></div>
-      <div class="modal-foot modal-foot-split"><div><button class="btn btn-ghost danger" id="detailDelete"><svg class="icon"><use href="#i-trash"></use></svg> Excluir</button><button class="btn btn-ghost" id="detailEdit"><svg class="icon"><use href="#i-edit"></use></svg> Editar cadastro</button><button type="button" class="btn btn-ghost" id="detailReturn"><svg class="icon"><use href="#i-check-circle"></use></svg> Marcar retorno</button><button type="button" class="btn btn-ghost" id="detailPurchase"><svg class="icon"><use href="#i-trending"></use></svg> Registrar compra</button><button type="button" class="btn btn-ghost" id="detailNewOrder"><svg class="icon"><use href="#i-cart"></use></svg> Nova venda</button><button type="button" class="btn btn-ghost" id="detailExport" title="Direito de acesso do titular (LGPD)"><svg class="icon"><use href="#i-download"></use></svg> Exportar dados (LGPD)</button></div><div class="detail-send"><div class="send-actions"><button type="button" class="btn btn-wa-ghost" id="detailWa"><svg class="icon"><use href="#i-whatsapp"></use></svg> Abrir no WhatsApp</button><button type="button" class="btn btn-primary" id="detailSend"><svg class="icon"><use href="#i-send"></use></svg> Enviar lembrete agora</button></div><small id="detailChannelNote" aria-live="polite"></small></div></div>
+      <div class="modal-foot modal-foot-split"><div><button class="btn btn-ghost danger" id="detailDelete"><svg class="icon"><use href="#i-trash"></use></svg> Excluir</button><button class="btn btn-ghost" id="detailEdit"><svg class="icon"><use href="#i-edit"></use></svg> Editar cadastro</button><button type="button" class="btn btn-ghost" id="detailReturn"><svg class="icon"><use href="#i-check-circle"></use></svg> Marcar retorno</button><button type="button" class="btn btn-ghost" id="detailNewOrder"><svg class="icon"><use href="#i-cart"></use></svg> Nova venda</button><button type="button" class="btn btn-ghost" id="detailExport" title="Direito de acesso do titular (LGPD)"><svg class="icon"><use href="#i-download"></use></svg> Exportar dados (LGPD)</button></div><div class="detail-send"><div class="send-actions"><button type="button" class="btn btn-wa-ghost" id="detailWa"><svg class="icon"><use href="#i-whatsapp"></use></svg> Abrir no WhatsApp</button><button type="button" class="btn btn-primary" id="detailSend"><svg class="icon"><use href="#i-send"></use></svg> Enviar lembrete agora</button></div><small id="detailChannelNote" aria-live="polite"></small></div></div>
     </div>
   </div>
 
@@ -897,20 +891,6 @@
         <label class="field checkbox-field"><input type="checkbox" name="active" checked /><span>Oferta ativa</span></label>
       </div>
       <div class="modal-foot modal-foot-split"><div><button type="button" class="btn btn-ghost danger" id="deleteOffer"><svg class="icon"><use href="#i-trash"></use></svg> Excluir</button></div><button type="submit" class="btn btn-primary"><svg class="icon"><use href="#i-check"></use></svg> Salvar oferta</button></div>
-    </form>
-  </div>
-
-  <div class="modal" id="purchaseModal" role="dialog" aria-modal="true" aria-labelledby="purchaseModalTitle">
-    <div class="modal-head"><div><span class="eyebrow">CONVERSÃO</span><h2 id="purchaseModalTitle">Registrar compra</h2><p>Cliente: <strong id="purchaseClientName">—</strong>. A receita recuperada só considera compras registradas.</p></div><button class="icon-btn" data-close-modal aria-label="Fechar janela"><svg class="icon"><use href="#i-x"></use></svg></button></div>
-    <form id="purchaseForm" class="modal-body">
-      <div class="form-grid">
-        <label class="field"><span>Valor da compra (R$) *</span><input name="amount" type="number" min="0.01" step="0.01" required placeholder="189,90" /></label>
-        <label class="field"><span>Data</span><input name="date" type="date" /></label>
-        <label class="field"><span>Origem</span><select name="source"><option value="repurchase">Reposição de lentes</option><option value="rx">Renovação de receita</option><option value="spa">Spa dos Óculos</option><option value="referral">Indicação</option><option value="other">Outra</option></select></label>
-        <label class="field"><span>Produto (do Inventário)</span><select name="productId" id="purchaseProductSelect"></select></label>
-        <label class="field"><span>Descrição</span><input name="description" maxlength="80" placeholder="Ex.: 2 caixas" /></label>
-      </div>
-      <div class="modal-foot"><button type="button" class="btn btn-ghost" data-close-modal>Cancelar</button><button type="submit" class="btn btn-primary"><svg class="icon"><use href="#i-check"></use></svg> Registrar compra</button></div>
     </form>
   </div>
 

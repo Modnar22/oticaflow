@@ -1155,5 +1155,19 @@ export default {
   'Enviar parabéns': 'Enviar felicitación',
   'Parabéns enviado': 'Felicitación enviada',
   'Parabéns enviado para {nome}.': 'Felicitación enviada a {nome}.',
-  'Feliz aniversário': 'Feliz cumpleaños'
+  'Feliz aniversário': 'Feliz cumpleaños',
+
+  /* ---------------- revisão: caixa aberto, origem da venda ---------------- */
+  'Caixa aberto': 'Caja abierta',
+  'Gatilhos automáticos trabalhando para trazer receita previsível à sua ótica.': 'Disparadores automáticos trabajando para traer ingresos previsibles a tu óptica.',
+  'Venda': 'Venta',
+  'Compra registrada': 'Compra registrada',
+  'Retorno registrado. Lance a venda para o valor entrar no caixa e nos relatórios.': 'Regreso registrado. Registra la venta para que el valor entre en la caja y en los informes.',
+
+  /* ---------------- revisão: telas sem repetição ---------------- */
+  'Clientes para ligar': 'Clientes para llamar',
+  'Receita por origem': 'Ingresos por origen',
+  'De qual lembrete ou campanha veio cada venda recuperada': 'De qué recordatorio o campaña vino cada venta recuperada',
+  'Nenhuma venda recuperada ainda. Ao lançar uma venda, a origem é sugerida pelo último lembrete enviado ao cliente.': 'Aún no hay ventas recuperadas. Al registrar una venta, el origen se sugiere según el último recordatorio enviado al cliente.',
+  'Conta como recuperada a venda cuja origem é um lembrete ou campanha (a origem é sugerida na venda).': 'Cuenta como recuperada la venta cuyo origen es un recordatorio o campaña (el origen se sugiere en la venta).'
 };

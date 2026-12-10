@@ -9,28 +9,27 @@ import { currentDetailId, renderClients } from './clients.js';
 import { renderOrders } from './orders.js';
 import { renderCash } from './cash.js';
 import { renderBirthdays } from './birthdays.js';
-import { renderAreaChart, renderBars, renderCarousel, renderDashAlerts, renderFunnel, renderKpis, renderTimeline } from './dashboard.js';
+import { renderBars, renderCarousel, renderDashAlerts, renderFunnel, renderKpis, renderTimeline } from './dashboard.js';
 import { renderInventory } from './inventory.js';
 import { renderOffers, renderReferrals } from './referrals.js';
 import { renderProducts, renderReports } from './reports.js';
-import { renderIntegrationSummary } from './settings.js';
 import { renderNotifications } from './shell.js';
 import { renderSpa } from './spa.js';
 
 export function renderAll() {
   renderClients(); renderOrders(); renderCash(); renderBirthdays(); renderAutomations(); renderSimulator(); renderDispatches(); renderAlerts(); renderSpa();
   renderReferrals(); renderProducts(); renderInventory(); renderCarousel(); renderNotifications();
-  renderOffers(); renderReports(); renderTimeline(); renderBars(); renderAreaChart(); renderFunnel(); renderDashAlerts(); renderKpis();
+  renderOffers(); renderReports(); renderTimeline(); renderBars(); renderFunnel(); renderDashAlerts(); renderKpis();
 }
 
 /* Atualiza tudo que depende de disparos/receita, preservando o período do gráfico. */
 export function refreshRevenueViews() {
-  renderKpis(); renderDispatches(); renderBars(); renderAreaChart(); renderFunnel(); renderTimeline(); renderPreview(); renderSpa();
+  renderKpis(); renderDispatches(); renderBars(); renderFunnel(); renderTimeline(); renderPreview(); renderSpa();
 }
 
 /* Tudo o que depende do estado das integrações. */
 export function onIntegrationsChanged() {
-  renderIntegrationSummary(); renderPreview(); renderTimeline(); renderReferrals();
+  renderPreview(); renderTimeline(); renderReferrals();
   if (isModalOpen('detailModal') && currentDetailId()) {
     const note = $('#detailChannelNote'); const c = findClient(currentDetailId());
     if (note && c) { const n = channelNote(c.channel); note.textContent = n.text; note.classList.toggle('danger-text', n.blocked); }
