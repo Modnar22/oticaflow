@@ -19,7 +19,7 @@ def test_setup_login_logout(anon):
     st = anon.get("/api/auth/status").json()
     assert st["needsSetup"] is False and st["user"]["email"] == ADMIN["email"]
     assert anon.get("/api/auth/me").json()["name"] == "Ana Prado"
-    assert anon.get("/api/health").json() == {"ok": True, "version": "0.1.0", "auth": True, "demoProviders": False}
+    assert anon.get("/api/health").json() == {"ok": True, "version": "0.1.0", "auth": True, "demoProviders": False, "publicUrl": ""}
 
     # segundo setup é bloqueado
     assert anon.post("/api/auth/setup", json={**ADMIN, "email": "x@y.com"}).status_code == 409

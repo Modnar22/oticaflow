@@ -13,7 +13,7 @@ export const THEMES = [
     vars: {
       '--bg': '#f5f7fb', '--surface': '#ffffff', '--surface-2': '#f8fafc',
       '--line': '#e7ecf3', '--line-strong': '#d9e1ec',
-      '--ink': '#0f172a', '--ink-2': '#334155', '--muted': '#64748b', '--muted-2': '#94a3b8',
+      '--ink': '#0f172a', '--ink-2': '#334155', '--muted': '#475569', '--muted-2': '#5b6b80',
       '--primary': '#2563eb', '--primary-dark': '#1d4ed8', '--primary-soft': '#eff5ff',
       '--primary-2': '#06b6d4', '--primary-rgb': '37, 99, 235',
       '--sidebar': '#0b1220', '--sidebar-2': '#111c30'
@@ -26,7 +26,7 @@ export const THEMES = [
     vars: {
       '--bg': '#f3faf6', '--surface': '#ffffff', '--surface-2': '#f7fbf9',
       '--line': '#e2f0e9', '--line-strong': '#cfe6dc',
-      '--ink': '#0e1f19', '--ink-2': '#2c4a40', '--muted': '#5d7a70', '--muted-2': '#92aca2',
+      '--ink': '#0e1f19', '--ink-2': '#2c4a40', '--muted': '#3f5a50', '--muted-2': '#557268',
       '--primary': '#059669', '--primary-dark': '#047857', '--primary-soft': '#ecfdf5',
       '--primary-2': '#14b8a6', '--primary-rgb': '5, 150, 105',
       '--sidebar': '#0a1f18', '--sidebar-2': '#103025'
@@ -39,7 +39,7 @@ export const THEMES = [
     vars: {
       '--bg': '#fdf6f7', '--surface': '#ffffff', '--surface-2': '#fdf9fa',
       '--line': '#f6e8eb', '--line-strong': '#eed4da',
-      '--ink': '#2a1017', '--ink-2': '#4c2733', '--muted': '#8f6f79', '--muted-2': '#b89aa3',
+      '--ink': '#2a1017', '--ink-2': '#4c2733', '--muted': '#694853', '--muted-2': '#83626c',
       '--primary': '#9f1239', '--primary-dark': '#881337', '--primary-soft': '#fff1f3',
       '--primary-2': '#e11d48', '--primary-rgb': '159, 18, 57',
       '--sidebar': '#2a0b14', '--sidebar-2': '#3b101d'
@@ -52,7 +52,7 @@ export const THEMES = [
     vars: {
       '--bg': '#fffbf2', '--surface': '#ffffff', '--surface-2': '#fdfaf3',
       '--line': '#f6ead6', '--line-strong': '#eeddc0',
-      '--ink': '#2c1e0c', '--ink-2': '#4d3a1e', '--muted': '#8c7555', '--muted-2': '#b6a284',
+      '--ink': '#2c1e0c', '--ink-2': '#4d3a1e', '--muted': '#64502f', '--muted-2': '#7d6845',
       '--primary': '#b45309', '--primary-dark': '#92400e', '--primary-soft': '#fffbeb',
       '--primary-2': '#f59e0b', '--primary-rgb': '180, 83, 9',
       '--sidebar': '#261a08', '--sidebar-2': '#36250d'
@@ -65,7 +65,7 @@ export const THEMES = [
     vars: {
       '--bg': '#f8f7fd', '--surface': '#ffffff', '--surface-2': '#faf9fe',
       '--line': '#ece9f7', '--line-strong': '#ded9ef',
-      '--ink': '#1f1736', '--ink-2': '#413765', '--muted': '#6f6690', '--muted-2': '#a49dbe',
+      '--ink': '#1f1736', '--ink-2': '#413765', '--muted': '#4f4670', '--muted-2': '#675e89',
       '--primary': '#7c3aed', '--primary-dark': '#6d28d9', '--primary-soft': '#f5f3ff',
       '--primary-2': '#a78bfa', '--primary-rgb': '124, 58, 237',
       '--sidebar': '#160f30', '--sidebar-2': '#211845'
@@ -78,7 +78,7 @@ export const THEMES = [
     vars: {
       '--bg': '#f6f7f9', '--surface': '#ffffff', '--surface-2': '#f7f8fa',
       '--line': '#e9eaee', '--line-strong': '#dadee3',
-      '--ink': '#171a1f', '--ink-2': '#3b424b', '--muted': '#6d747d', '--muted-2': '#9ba2ab',
+      '--ink': '#171a1f', '--ink-2': '#3b424b', '--muted': '#4a5059', '--muted-2': '#636a74',
       '--primary': '#334155', '--primary-dark': '#1e293b', '--primary-soft': '#f1f5f9',
       '--primary-2': '#64748b', '--primary-rgb': '51, 65, 85',
       '--sidebar': '#111316', '--sidebar-2': '#1b1e22'

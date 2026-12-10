@@ -15,7 +15,7 @@ SYSTEM_USER = "Sistema"
 ENTITY_LABELS = {
     "clients": "Cliente", "products": "Produto", "dispatches": "Disparo", "alerts": "Alerta", "checkins": "Check-in",
     "referrals": "Indicação", "offers": "Oferta", "spa": "Agendamento do Spa", "templates": "Template",
-    "purchases": "Compra", "orders": "Venda", "users": "Usuário", "settings": "Configurações",
+    "purchases": "Compra", "orders": "Venda", "campaigns": "Campanha", "users": "Usuário", "settings": "Configurações",
     "automations": "Automação", "integrations": "Integração", "api_keys": "Chave de API", "auth": "Acesso",
     "payment_links": "Link de pagamento", "import": "Importação", "cash": "Caixa",
 }
@@ -24,7 +24,7 @@ ACTION_LABELS = {"create": "criado(a)", "update": "alterado(a)", "delete": "excl
 # campos cujo valor nunca vai para o registro
 SENSITIVE_FIELDS = {"cpf", "password", "password_hash", "secrets", "apiKey", "token"}
 # campos grandes ou derivados: só registra que mudaram
-OPAQUE_FIELDS = {"photo", "image", "logo", "movements", "statusHistory", "items", "payments", "links", "summary"}
+OPAQUE_FIELDS = {"clicks", "productIds", "photo", "image", "logo", "movements", "statusHistory", "items", "payments", "links", "summary"}
 IGNORED_FIELDS = {"id", "ownerUserId", "createdAt", "updatedAt", "shopId", "productId", "purchaseId", "clientId", "tone"}
 # nomes dos campos em português, para o resumo e a tela do registro
 FIELD_LABELS = {

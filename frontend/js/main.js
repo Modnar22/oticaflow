@@ -20,6 +20,7 @@ import { bindClients } from './views/clients.js';
 import { bindOrders } from './views/orders.js';
 import { bindCash } from './views/cash.js';
 import { bindBirthdays } from './views/birthdays.js';
+import { bindCampaigns } from './views/campaigns.js';
 import { bindDashboard, renderDashAlerts, renderKpis } from './views/dashboard.js';
 import { bindInventory } from './views/inventory.js';
 import { bindReferrals } from './views/referrals.js';
@@ -47,6 +48,7 @@ function bindAll() {
   bindOrders();
   bindCash();
   bindBirthdays();
+  bindCampaigns();
   bindInventory();
   bindAutomations();
   bindAlerts();

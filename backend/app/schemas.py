@@ -346,6 +346,22 @@ class CashMovement(Base):
     by: Text = ""
 
 
+class CampaignIn(Base):
+    """Campanha de vitrine: produtos com desconto num link público ("Garanta o seu" abre o WhatsApp da loja)."""
+    title: Name
+    discountPct: Annotated[int, Field(ge=1, le=90)] = 10
+    productIds: list[Annotated[str, Field(min_length=1, max_length=80)]] = Field(min_length=1, max_length=60)
+    whatsapp: Annotated[str, BeforeValidator(_to_str), AfterValidator(_check_phone), Field(min_length=10)]
+    intro: Text = ""
+    validUntil: IsoDate = ""
+    active: bool = True
+    # definidos pelo servidor
+    token: Text = ""
+    views: Count = 0
+    clicks: dict[str, int] = Field(default_factory=dict)
+    sent: Count = 0
+
+
 class CashIn(Base):
     """Caixa do dia. Resumo, saldo esperado e diferença são sempre calculados pelo servidor."""
     date: IsoDate = Field(default_factory=_today)
@@ -391,6 +407,7 @@ ENTITY_MODELS: dict[str, type[Base]] = {
     "purchases": PurchaseIn,
     "orders": OrderIn,
     "cash": CashIn,
+    "campaigns": CampaignIn,
 }
 
 
@@ -470,6 +487,8 @@ class SettingsPatch(Base):
     warrantyFrameMonths: Optional[Annotated[int, Field(ge=0, le=120)]] = None
     warrantyLensMonths: Optional[Annotated[int, Field(ge=0, le=120)]] = None
     warrantyTerms: Optional[Annotated[str, Field(max_length=3000)]] = None
+    # WhatsApp da loja (usado no "Garanta o seu" das campanhas)
+    shopWhatsapp: Optional[Annotated[str, BeforeValidator(_to_str), AfterValidator(_check_phone)]] = None
 
 
 class AutomationPatch(Base):

@@ -9,7 +9,7 @@ import { applyLocalOrderEffects, prepareLocalOrder } from '../domain/orders.js';
 
 const userName = () => (state.users || []).find((u) => u.id === state.currentUserId)?.name || '';
 
-const PREFIX = { clients: 'c', products: 'p-', dispatches: 'd', alerts: 'a', checkins: 'k', referrals: 'r', offers: 'o', spa: 's', templates: 't', purchases: 'b', orders: 'os', cash: 'cx' };
+const PREFIX = { clients: 'c', products: 'p-', dispatches: 'd', alerts: 'a', checkins: 'k', referrals: 'r', offers: 'o', spa: 's', templates: 't', purchases: 'b', orders: 'os', cash: 'cx', campaigns: 'cp' };
 const KEY = { templates: 'customTemplates' };
 const notAvailable = () => Promise.reject(new Error('Disponível apenas com o servidor do ÓticaFlow.'));
 
@@ -41,11 +41,13 @@ export const localStore = {
     const base = { id: uid(PREFIX[name] || ''), ...(name === 'templates' ? {} : { ownerUserId: state.currentUserId }), ...data };
     if (name === 'orders') { const o = prepareLocalOrder(base, null, userName()); applyLocalOrderEffects(o, null); return o; }
     if (name === 'cash') return prepareLocalCash(base, null, userName());
+    if (name === 'campaigns') return { views: 0, clicks: {}, sent: 0, ...base, token: crypto.randomUUID().replace(/-/g, '').slice(0, 16) };
     return name === 'products' ? normalizeProduct(base, state.currentUserId) : base;
   },
   async update(name, id, patch, current) {
     if (name === 'orders') { const o = prepareLocalOrder(patch, current, userName()); applyLocalOrderEffects(o, current); return o; }
     if (name === 'cash') return prepareLocalCash(patch, current, userName());
+    if (name === 'campaigns') return { ...current, ...patch, token: current.token, views: current.views || 0, clicks: current.clicks || {} };
     return { ...current, ...patch };
   },
   async remove(name) {

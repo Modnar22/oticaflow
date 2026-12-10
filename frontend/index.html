@@ -242,6 +242,8 @@
           <div class="card-head">
             <div><h3>Vitrine que vende sozinha</h3><p>Produtos em destaque para campanhas e pós-venda</p></div>
             <div class="carousel-controls">
+              <button type="button" class="btn btn-ghost btn-sm" id="campaignSendBtn"><svg class="icon"><use href="#i-whatsapp"></use></svg> Enviar campanha</button>
+              <button type="button" class="btn btn-primary btn-sm" id="campaignNewBtn"><svg class="icon"><use href="#i-plus"></use></svg> Criar campanha</button>
               <button class="round-btn" id="carouselPrev" aria-label="Anterior"><svg class="icon"><use href="#i-chevron-left"></use></svg></button>
               <button class="round-btn" id="carouselNext" aria-label="Próximo"><svg class="icon"><use href="#i-chevron-right"></use></svg></button>
             </div>
@@ -638,6 +640,39 @@
 
 <!-- ======================= MODALS ======================= -->
 <div class="modal-backdrop" id="modalBackdrop">
+  <div class="modal modal-wide" id="campaignModal" role="dialog" aria-modal="true" aria-labelledby="campaignModalTitle">
+    <div class="modal-head"><div><span class="eyebrow">VITRINE</span><h2 id="campaignModalTitle">Criar campanha</h2><p>Escolha o desconto e os produtos. Eles aparecem numa página com o botão "Garanta o seu".</p></div><button class="icon-btn" data-close-modal aria-label="Fechar janela"><svg class="icon"><use href="#i-x"></use></svg></button></div>
+    <form id="campaignForm" class="modal-body" novalidate>
+      <div class="form-grid">
+        <label class="field"><span>Nome da campanha *</span><input name="title" maxlength="160" required /></label>
+        <label class="field"><span>Desconto sobre o valor (%) *</span><input name="discountPct" type="number" min="1" max="90" step="1" value="10" required /></label>
+        <label class="field"><span>WhatsApp da loja *</span><input name="whatsapp" inputmode="tel" maxlength="20" placeholder="(11) 98765-4321" required /></label>
+        <label class="field"><span>Válida até</span><input name="validUntil" type="date" /></label>
+      </div>
+      <label class="field"><span>Mensagem de abertura</span><input name="intro" maxlength="300" placeholder="Ex.: Armações selecionadas com desconto especial até o fim do mês" /></label>
+      <div class="camp-pick-head"><strong>Produtos da campanha</strong><span><button type="button" class="link-btn" data-camp-select="glasses">Só óculos</button> · <button type="button" class="link-btn" data-camp-select="all">Todos</button> · <button type="button" class="link-btn" data-camp-select="none">Nenhum</button></span></div>
+      <div class="camp-pick" id="campaignProducts"></div>
+      <div class="modal-foot"><button type="button" class="btn btn-ghost" data-close-modal>Cancelar</button><button type="submit" class="btn btn-primary" id="campaignSubmit"><svg class="icon"><use href="#i-check"></use></svg> Criar campanha</button></div>
+    </form>
+  </div>
+
+  <div class="modal modal-wide" id="campaignSendModal" role="dialog" aria-modal="true" aria-labelledby="campaignSendTitle">
+    <div class="modal-head"><div><span class="eyebrow">PROSPECÇÃO</span><h2 id="campaignSendTitle">Enviar campanha</h2><p>Mande o link para os clientes. Quem tocar em "Garanta o seu" cai direto no WhatsApp da loja.</p></div><button class="icon-btn" data-close-modal aria-label="Fechar janela"><svg class="icon"><use href="#i-x"></use></svg></button></div>
+    <div class="modal-body">
+      <label class="field"><span>Campanha</span><select id="campaignSelect"></select></label>
+      <div class="camp-link">
+        <input id="campaignLink" readonly aria-label="Link da campanha" />
+        <button type="button" class="btn btn-ghost btn-sm" id="campaignCopy"><svg class="icon"><use href="#i-copy"></use></svg> Copiar link</button>
+        <a class="btn btn-ghost btn-sm" id="campaignOpen" target="_blank" rel="noopener"><svg class="icon"><use href="#i-arrow-up-right"></use></svg> Ver página</a>
+      </div>
+      <p class="sim-note camp-warn" id="campaignWarn" hidden></p>
+      <div class="mini-stats camp-stats" id="campaignStats"></div>
+      <div class="camp-pick-head"><strong>Clientes</strong><input type="search" id="campaignClientSearch" placeholder="Buscar cliente..." aria-label="Buscar cliente" /></div>
+      <div class="camp-clients" id="campaignClients"></div>
+      <div class="modal-foot modal-foot-split"><div><button type="button" class="btn btn-ghost danger" id="campaignEnd">Encerrar campanha</button></div><div><button type="button" class="btn btn-ghost" id="campaignCopyMsg"><svg class="icon"><use href="#i-copy"></use></svg> Copiar mensagem</button><button type="button" class="btn btn-primary" data-close-modal>Concluir</button></div></div>
+    </div>
+  </div>
+
   <div class="modal modal-wide" id="orderModal" role="dialog" aria-modal="true" aria-labelledby="orderModalTitle">
     <div class="modal-head"><div><span class="eyebrow">VENDA + ORDEM DE SERVIÇO</span><h2 id="orderModalTitle">Nova venda</h2><p>Itens, pagamento e etapas do pedido num lugar só.</p></div><button class="icon-btn" data-close-modal aria-label="Fechar janela"><svg class="icon"><use href="#i-x"></use></svg></button></div>
     <form id="orderForm" class="modal-body" novalidate>

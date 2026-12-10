@@ -73,7 +73,8 @@ DEFAULT_WARRANTY_TERMS = (
     "Para usar a garantia, apresente este recibo. Adaptação ao grau: procure a ótica em até 30 dias após a entrega."
 )
 SHOP_DEFAULTS = {"monthlyLimit": 500, "lgpdCnpj": "", "lgpdContact": "", "lgpdAddress": "",
-                 "warrantyFrameMonths": 12, "warrantyLensMonths": 3, "warrantyTerms": DEFAULT_WARRANTY_TERMS}
+                 "warrantyFrameMonths": 12, "warrantyLensMonths": 3, "warrantyTerms": DEFAULT_WARRANTY_TERMS,
+                 "shopWhatsapp": ""}
 USER_DEFAULTS = {"sentBaseline": 0, "revenuePrevious": 0, "sentPrevious": 0, "returnPrevious": 0, "chartRange": "8 semanas", "notifReadSig": "", "theme": "azul", "lang": "pt"}
 
 

@@ -17,6 +17,7 @@ import { onLayoutChange } from '../ui/sidebar.js';
 import { themeColor } from '../ui/theme.js';
 import { toastError } from '../ui/toast.js';
 import { renderAutomations } from './automations.js';
+import { campaignDiscount } from './campaigns.js';
 import { openClientDetail } from './clients.js';
 import { openProductModal } from './inventory.js';
 import { renderReferrals } from './referrals.js';
@@ -173,12 +174,12 @@ export function renderDashAlerts() {
 let carouselItems = [];
 let carouselIndex = 0;
 export function renderCarousel() {
-  carouselItems = owned(state.products).filter((p) => p.active).map((p) => ({
+  carouselItems = owned(state.products).filter((p) => p.active).map((p) => ({ p, off: campaignDiscount(p.id) })).map(({ p, off }) => ({
     img: p.photo || CATEGORY_IMAGES[p.category] || 'assets/display.jpg',
-    tag: p.stock <= p.minStock ? t('ESTOQUE BAIXO') : t('NO CATÁLOGO'),
+    tag: off ? t('CAMPANHA -{pct}%', { pct: off }) : p.stock <= p.minStock ? t('ESTOQUE BAIXO') : t('NO CATÁLOGO'),
     name: p.name,
     meta: p.sku ? t('{categoria} • {sku}', { categoria: p.category, sku: p.sku }) : t(p.category),
-    price: money2(p.price),
+    price: off ? money2(Math.round(p.price * (100 - off)) / 100) : money2(p.price),
     product: p.id
   }));
   $('#carouselTrack').innerHTML = carouselItems.map((it) => `<div class="slide"><div class="slide-img"><img src="${esc(it.img)}" alt="${esc(it.name)}" /><span class="slide-tag">${esc(it.tag)}</span></div><div class="slide-body"><strong>${esc(it.name)}</strong><small>${esc(it.meta)}</small><div class="slide-bottom"><span class="slide-price">${esc(it.price)}</span><button type="button" data-promo="${esc(it.product)}" title="Editar produto" aria-label="${esc(t('Editar {nome}', { nome: it.name }))}"><svg class="icon"><use href="#i-edit"></use></svg></button></div></div></div>`).join('') || `<p style="padding:6px 0;color:var(--muted-2);font-size:11px">${t('Nenhum produto ativo no inventário.')}</p>`;

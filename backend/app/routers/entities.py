@@ -5,6 +5,7 @@ definidos dinamicamente por entidade (closures) e o FastAPI precisa das anotaç�
 """
 import base64
 import re
+import secrets
 import sqlite3
 from typing import Optional
 
@@ -226,6 +227,23 @@ def _prepare_cash(conn: sqlite3.Connection, ctx: Ctx, data: dict, before: dict |
 MANUAL_PROVIDER = "wa.me"
 
 
+def _prepare_campaign(conn: sqlite3.Connection, ctx: Ctx, data: dict, before: dict | None) -> None:
+    """Link secreto gerado pelo servidor; visitas e cliques só mudam pela página pública."""
+    ids = list(dict.fromkeys(data.get("productIds") or []))
+    found = {r["id"] for r in conn.execute(
+        f"SELECT id FROM products WHERE shop_id = ? AND id IN ({','.join('?' * len(ids))})", (ctx.shop_id, *ids))}
+    missing = [i for i in ids if i not in found]
+    if missing:
+        raise HTTPException(422, "Produto da campanha não existe nesta loja.")
+    data["productIds"] = ids
+    if before is None:
+        data.update(token=secrets.token_urlsafe(12), views=0, clicks={}, sent=0)
+    else:
+        data.update(token=before.get("token") or secrets.token_urlsafe(12), views=before.get("views", 0),
+                    clicks=before.get("clicks") or {})
+        data["sent"] = max(int(before.get("sent") or 0), int(data.get("sent") or 0))
+
+
 def _check_manual_dispatch(conn: sqlite3.Connection, ctx: Ctx, data: dict) -> None:
     """Envio manual pelo WhatsApp (wa.me): não exige integração, mas respeita automação pausada e limite mensal."""
     aid = automation_id(data.get("automation"))
@@ -274,6 +292,8 @@ def make_entity_routes(table: str) -> None:
                 _apply_order_effects(conn, ctx, data, None)
             if table == "cash":
                 _prepare_cash(conn, ctx, data, None)
+            if table == "campaigns":
+                _prepare_campaign(conn, ctx, data, None)
             item = insert_entity(conn, table, ctx.shop_id, ctx.user_id, data)
             audit.record_entity(conn, ctx.shop_id, ctx.user_id, "create", table, item["id"], after=item)
         if table in CREATE_EVENTS:
@@ -302,6 +322,8 @@ def make_entity_routes(table: str) -> None:
                 _apply_order_effects(conn, ctx, merged, before)
             if table == "cash":
                 _prepare_cash(conn, ctx, merged, before)
+            if table == "campaigns":
+                _prepare_campaign(conn, ctx, merged, before)
             item = update_entity(conn, table, row, merged)
             audit.record_entity(conn, ctx.shop_id, ctx.user_id, "update", table, item_id, before=before, after=item)
         return item
@@ -522,7 +544,7 @@ def read_settings(ctx: Ctx = Depends(current_ctx), conn: sqlite3.Connection = De
 def patch_settings(body: SettingsPatch, ctx: Ctx = Depends(current_ctx), conn: sqlite3.Connection = Depends(get_db)) -> dict:
     patch = body.model_dump(exclude_unset=True, exclude_none=True)
     shop_keys = {"monthlyLimit", "lgpdCnpj", "lgpdContact", "lgpdAddress", "warrantyFrameMonths", "warrantyLensMonths",
-                 "warrantyTerms"}
+                 "warrantyTerms", "shopWhatsapp"}
     if (patch.get("brand") or shop_keys & set(patch)) and ctx.access not in ("admin", "gerente"):
         raise HTTPException(403, "Apenas administradores ou gerentes alteram marca, limite mensal e dados da LGPD.")
     before = get_settings(conn, ctx.shop_id, ctx.user_id)

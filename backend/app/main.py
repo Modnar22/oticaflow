@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import db
 from .config import VERSION, Settings, load_settings
-from .routers import apikeys, auth, entities, importer, integrations, messages, privacy, reports, webhooks
+from .routers import apikeys, auth, entities, importer, integrations, messages, privacy, public, reports, webhooks
 from .security import LoginRateLimiter, csrf_violation, get_db, load_fernet, resolve_ctx
 
 FIELD_LABELS = {"body": "corpo", "query": "parâmetro"}
@@ -73,10 +73,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             authed = resolve_ctx(request, conn) is not None
         finally:
             gen.close()
-        return {"ok": True, "version": VERSION, "auth": authed, "demoProviders": settings.demo_providers}
+        return {"ok": True, "version": VERSION, "auth": authed, "demoProviders": settings.demo_providers,
+                "publicUrl": settings.public_url or ""}
 
     for r in (auth.router, entities.router, integrations.router, apikeys.router, webhooks.router,
-              messages.router, reports.router, importer.router, privacy.router):
+              messages.router, reports.router, importer.router, privacy.router, public.router):
         app.include_router(r)
 
     @app.api_route("/api/{rest:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"], include_in_schema=False)

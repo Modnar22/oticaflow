@@ -4,7 +4,7 @@ import { STATE_VERSION, defaultUserSettings, normalizeProduct } from './seed.js'
 import { runtime, setState, state } from './state.js';
 
 const PATHS = { templates: 'templates' };
-const COLLECTIONS = ['clients', 'products', 'dispatches', 'alerts', 'checkins', 'referrals', 'offers', 'spa', 'templates', 'purchases', 'orders', 'cash'];
+const COLLECTIONS = ['clients', 'products', 'dispatches', 'alerts', 'checkins', 'referrals', 'offers', 'spa', 'templates', 'purchases', 'orders', 'cash', 'campaigns'];
 const DISPATCH_STATUS = { sent: 'enviado', queued: 'na fila', delivered: 'entregue', read: 'lido', failed: 'falhou', paid: 'pago' };
 const SERVER_FIELDS = ['id', 'ownerUserId', 'createdAt', 'updatedAt'];
 
