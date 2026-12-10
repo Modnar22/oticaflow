@@ -9,7 +9,7 @@ from typing import Any
 from fastapi import APIRouter, Body, Depends, HTTPException
 from pydantic import ValidationError
 
-from .. import db
+from .. import audit, db
 from ..schemas import ENTITY_MODELS, SettingsPatch
 from ..security import Ctx, get_db, session_ctx
 from ..services import AUTOMATION_IDS, insert_entity, save_settings
@@ -193,6 +193,9 @@ def import_localstorage(payload: Any = Body(...), replace: bool = False, ctx: Ct
 
         db.log_event(conn, ctx.shop_id, "import", None, "config", "ok",
                      "Importação do navegador: " + ", ".join(f"{k}={v}" for k, v in imported.items() if v))
+        audit.record(conn, ctx.shop_id, ctx.user_id, "create", "import", None,
+                     ("Importação dos dados do navegador" + (" (substituindo os dados da loja)" if replace else "") + ": "
+                      + ", ".join(f"{k}={v}" for k, v in imported.items() if v))[:500])
 
     users = state.get("users") if isinstance(state.get("users"), list) else []
     return {

@@ -13,12 +13,12 @@ import { toast, toastError } from '../ui/toast.js';
 import { renderPreview, renderDispatches } from './automations.js';
 import { renderAreaChart, renderFunnel, renderKpis } from './dashboard.js';
 import { renderReports } from './reports.js';
+import { bindPrivacy, renderPrivacy } from './privacy.js';
 import { applyBrand } from './shell.js';
 
 let pendingLogo = null;
 const INTEGRATION_META = {
   whatsapp: ['wa', 'i-message', 'Envio de lembretes no Brasil'],
-  sms: ['sms', 'i-phone', 'SMS com link curto (EUA)'],
   google: ['google', 'i-star', 'Avaliações e link de review'],
   payments: ['pay', 'i-zap', 'Link de reposição em 1 clique']
 };
@@ -92,7 +92,7 @@ async function chooseLang(id) {
 }
 export function renderSettings() {
   $('#brandNameInput').value = currentBrand();
-  renderIntegrationSummary(); renderMetricsSettings(); renderThemeList(); renderLangList();
+  renderIntegrationSummary(); renderMetricsSettings(); renderThemeList(); renderLangList(); renderPrivacy();
   const logo = currentLogo();
   $('#logoPreviewWrap').innerHTML = logo
     ? `<img src="${esc(logo)}" alt="Prévia da logo" />`
@@ -151,6 +151,7 @@ export function bindSettings() {
     if (b && !window.OticaIntegrations) toggleDemoIntegration(b.dataset.demoIntegration);
   });
   $('#saveMetricsBtn').addEventListener('click', saveMetrics);
+  bindPrivacy();
   $('#themeList').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-theme]');
     if (btn) chooseTheme(btn.dataset.theme);

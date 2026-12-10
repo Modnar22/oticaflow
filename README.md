@@ -1,7 +1,7 @@
 # ÓticaFlow
 
 Sistema de gestão e relacionamento para óticas, com foco em **receita recorrente**: reposição de lentes,
-renovação de receita, check-in de adaptação, Spa dos Óculos e indicações, com envios por WhatsApp/SMS.
+renovação de receita, check-in de adaptação, Spa dos Óculos e indicações, com envios por WhatsApp.
 
 O mesmo front-end funciona em dois modos, escolhidos automaticamente ao abrir a página:
 

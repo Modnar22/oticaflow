@@ -11,7 +11,7 @@ from typing import Any, Iterator
 
 ENTITY_TABLES = (
     "clients", "products", "dispatches", "alerts", "checkins",
-    "referrals", "offers", "spa", "templates", "purchases",
+    "referrals", "offers", "spa", "templates", "purchases", "orders",
 )
 
 SCHEMA = """
@@ -101,6 +101,20 @@ CREATE TABLE IF NOT EXISTS payment_links (
     created_at TEXT NOT NULL,
     paid_at TEXT
 );
+CREATE TABLE IF NOT EXISTS audit_log (
+    id TEXT PRIMARY KEY,
+    shop_id TEXT NOT NULL REFERENCES shops(id) ON DELETE CASCADE,
+    at TEXT NOT NULL,
+    user_id TEXT,
+    user_name TEXT NOT NULL DEFAULT '',
+    action TEXT NOT NULL,
+    entity TEXT NOT NULL,
+    entity_id TEXT,
+    summary TEXT NOT NULL DEFAULT '',
+    changes TEXT NOT NULL DEFAULT '{}',
+    ip TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS ix_audit_shop ON audit_log(shop_id, at);
 CREATE TABLE IF NOT EXISTS oauth_states (
     state TEXT PRIMARY KEY,
     shop_id TEXT NOT NULL,

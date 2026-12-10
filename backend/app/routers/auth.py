@@ -5,7 +5,7 @@ import sqlite3
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 
-from .. import db
+from .. import audit, db
 from ..schemas import LoginIn, SetupIn
 from ..security import (Ctx, create_session, dummy_verify, get_db, hash_password, resolve_ctx, session_ctx,
                         sha256_hex, verify_password)
@@ -30,6 +30,10 @@ def _set_cookie(request: Request, response: Response, token: str) -> None:
                         secure=request.url.scheme == "https", path="/")
 
 
+def _ip(request: Request) -> str:
+    return request.client.host if request.client else ""
+
+
 @router.get("/status")
 def status(request: Request, conn: sqlite3.Connection = Depends(get_db)) -> dict:
     needs = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 0
@@ -52,6 +56,7 @@ def setup(body: SetupIn, request: Request, response: Response, conn: sqlite3.Con
             (user_id, shop_id, body.name, body.role, body.unit, body.email, "admin", hash_password(body.password), now, now),
         )
         token, _ = create_session(conn, user_id, request.app.state.settings.session_days)
+        audit.record(conn, shop_id, user_id, "create", "auth", user_id, "Loja criada no primeiro acesso", ip=_ip(request))
     _set_cookie(request, response, token)
     return {"user": user_public(conn, user_id)}
 
@@ -63,13 +68,17 @@ def login(body: LoginIn, request: Request, response: Response, conn: sqlite3.Con
     keys = (f"ip:{ip}", f"email:{body.email.lower()}")
     if limiter.blocked(*keys):
         raise HTTPException(429, "Muitas tentativas de login. Aguarde alguns minutos e tente novamente.")
-    row = conn.execute("SELECT id, password_hash FROM users WHERE email = ?", (body.email,)).fetchone()
+    row = conn.execute("SELECT id, shop_id, password_hash FROM users WHERE email = ?", (body.email,)).fetchone()
     if not row:
         dummy_verify()
     if not row or not verify_password(body.password, row["password_hash"]):
         limiter.fail(*keys)
+        if row:  # e-mail existe: a tentativa fica no registro da loja dele
+            audit.record(conn, row["shop_id"], row["id"], "login_failed", "auth", row["id"],
+                         f"Tentativa de login com senha incorreta (IP {ip})", ip=ip)
         raise HTTPException(401, "E-mail ou senha incorretos.")
     limiter.reset(*keys)
+    audit.record(conn, row["shop_id"], row["id"], "login", "auth", row["id"], f"Login (IP {ip})", ip=ip)
     conn.execute("DELETE FROM sessions WHERE expires_at < ?", (db.now_iso(),))
     token, _ = create_session(conn, row["id"], request.app.state.settings.session_days)
     _set_cookie(request, response, token)
@@ -81,6 +90,9 @@ def logout(request: Request, response: Response, conn: sqlite3.Connection = Depe
     name = request.app.state.settings.cookie_name
     token = request.cookies.get(name)
     if token:
+        ctx = resolve_ctx(request, conn)
+        if ctx:
+            audit.record(conn, ctx.shop_id, ctx.user_id, "logout", "auth", ctx.user_id, "Logout", ip=_ip(request))
         conn.execute("DELETE FROM sessions WHERE token_hash = ?", (sha256_hex(token),))
     response.delete_cookie(name, path="/")
     return {"ok": True}

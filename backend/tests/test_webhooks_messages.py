@@ -1,16 +1,13 @@
 import hashlib
 import hmac
 import json
-import time
 from urllib.parse import urlencode
 
 import httpx
 from fastapi.testclient import TestClient
 
 from conftest import ADMIN, CSRF
-from test_integrations import TW_SID, TW_TOKEN, WA_APP_SECRET, WA_TOKEN, create_whatsapp
-
-from app.routers.webhooks import twilio_signature
+from test_integrations import WA_APP_SECRET, WA_TOKEN, create_whatsapp
 
 PHONE_ID = "123456789012345"
 
@@ -39,8 +36,6 @@ def wa_payload(statuses=None, messages=None):
 def test_send_409_without_channel(client):
     r = client.post("/api/messages/send", json={"to": "(11) 98877-1234", "channel": "whatsapp", "body": "Olá"})
     assert r.status_code == 409 and "não está conectado" in r.json()["detail"]
-    r = client.post("/api/messages/send", json={"to": "(11) 98877-1234", "channel": "sms", "body": "Olá"})
-    assert r.status_code == 409 and "SMS" in r.json()["detail"]
     r = client.post("/api/payments/links", json={"amount": 100, "description": "Lentes"})
     assert r.status_code == 409
 
@@ -131,63 +126,7 @@ def test_whatsapp_signature_and_negative_reply_alert(app, client):
     assert any("alerta criado" in e["summary"] for e in events)
 
 
-# ---------------------------------------------------------------- webhook Twilio
-def test_twilio_signature(make_app, mock_http):
-    app = make_app(public_url="https://demo.trycloudflare.com")
-    with TestClient(app, headers=CSRF) as client:
-        client.post("/api/auth/setup", json=ADMIN)
-        integ = client.post("/api/integrations", json={"provider": "twilio_sms", "config": {"accountSid": TW_SID,
-                            "fromNumber": "+15550001111"}, "secrets": {"authToken": TW_TOKEN}}).json()
-        connect(client, mock_http, integ["id"])
-        client.post("/api/clients", json={"name": "Lucas Souza", "phone": "(11) 98444-1122", "channel": "sms"})
-        params = [("AccountSid", TW_SID), ("From", "+5511984441122"), ("To", "+15550001111"),
-                  ("Body", "A armação quebrou"), ("MessageSid", "SM" + "0" * 32)]
-        url = "https://demo.trycloudflare.com/api/webhooks/twilio"
-        sig = twilio_signature(TW_TOKEN, url, params)
-        anon = TestClient(app)
-        h = {"Content-Type": "application/x-www-form-urlencoded"}
-        r = anon.post("/api/webhooks/twilio", content=urlencode(params), headers={**h, "X-Twilio-Signature": "invalida"})
-        assert r.status_code == 401
-        r = anon.post("/api/webhooks/twilio", content=urlencode(params), headers={**h, "X-Twilio-Signature": sig})
-        assert r.status_code == 200 and "<Response>" in r.text
-        assert len(client.get("/api/alerts").json()) == 1
-
-
 # ---------------------------------------------------------------- pagamentos
-def test_stripe_payment_webhook_records_revenue(app, client, mock_http):
-    integ = client.post("/api/integrations", json={"provider": "stripe", "secrets": {"secretKey": "sk_test_1",
-                                                                                     "webhookSecret": "whsec_test"}}).json()
-    connect(client, mock_http, integ["id"], httpx.Response(200, json={"livemode": False}))
-    cid = client.post("/api/clients", json={"name": "Camila Ferreira", "phone": "(11) 98120-4477"}).json()["id"]
-
-    def stripe(req):
-        if req.url.path == "/v1/prices":
-            return httpx.Response(200, json={"id": "price_1"})
-        assert req.url.path == "/v1/payment_links"
-        return httpx.Response(200, json={"id": "plink_1", "url": "https://buy.stripe.com/test_123"})
-    mock_http.set(stripe)
-    link = client.post("/api/payments/links", json={"amount": 189.9, "description": "Biofinity 6 meses", "clientId": cid}).json()
-    assert link["url"] == "https://buy.stripe.com/test_123"
-
-    event = {"type": "checkout.session.completed", "data": {"object": {
-        "id": "cs_1", "payment_status": "paid", "amount_total": 18990, "payment_link": "plink_1",
-        "payment_intent": "pi_1", "metadata": {}}}}
-    body = json.dumps(event).encode()
-    ts = str(int(time.time()))
-    sig = hmac.new(b"whsec_test", ts.encode() + b"." + body, hashlib.sha256).hexdigest()
-    anon = TestClient(app)
-    bad = anon.post("/api/webhooks/payments/stripe", content=body, headers={"Stripe-Signature": f"t={ts},v1=00"})
-    assert bad.status_code == 401
-    r = anon.post("/api/webhooks/payments/stripe", content=body, headers={"Stripe-Signature": f"t={ts},v1={sig}"})
-    assert r.status_code == 200 and r.json()["recorded"] is True
-    r = anon.post("/api/webhooks/payments/stripe", content=body, headers={"Stripe-Signature": f"t={ts},v1={sig}"})
-    assert r.json()["recorded"] is False  # idempotente
-    paid = [d for d in client.get("/api/dispatches").json() if d["automation"] == "Pagamento"]
-    assert len(paid) == 1 and paid[0]["amount"] == 189.9 and paid[0]["clientId"] == cid and paid[0]["revenue"] == "R$ 189,90"
-    assert client.get(f"/api/clients/{cid}").json()["returned"] is True
-    assert client.get("/api/reports/kpis").json()["revenueMonth"] == 189.9
-
-
 def test_demo_mode_send_and_payment_link(make_app, mock_http):
     app = make_app(demo=True)
     with TestClient(app, headers=CSRF) as c:

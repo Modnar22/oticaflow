@@ -1,5 +1,5 @@
 /* =========================================================
- ÓticaFlow — Integrações (WhatsApp, SMS, Google, pagamentos,
+ ÓticaFlow — Integrações (WhatsApp, Google, pagamentos,
  webhooks e chaves de API).
  Módulo ES autocontido (sem imports), carregado antes de js/main.js:
    <link rel="stylesheet" href="css/integrations.css">
@@ -120,16 +120,6 @@ var EMBEDDED_PROVIDERS = [
     ]
   },
   {
-    key: 'twilio_sms', name: 'Twilio SMS', category: 'messaging',
-    description: 'SMS com link curto para clientes fora do WhatsApp (ex.: EUA).',
-    docsUrl: 'https://www.twilio.com/docs/sms',
-    fields: [
-      { name: 'accountSid', label: 'Account SID', type: 'text', required: true, placeholder: 'AC + 32 caracteres hexadecimais', pattern: '^AC[0-9a-fA-F]{32}$', patternMessage: 'O Account SID começa com "AC" seguido de 32 caracteres hexadecimais.' },
-      { name: 'authToken', label: 'Auth Token', type: 'secret', required: true, placeholder: '32 caracteres hexadecimais', pattern: '^[0-9a-fA-F]{32}$', patternMessage: 'O Auth Token tem 32 caracteres hexadecimais.' },
-      { name: 'from', label: 'Número de origem (E.164) ou Messaging Service SID', type: 'text', required: true, placeholder: '+15551234567 ou MG…', pattern: '^(\\+[1-9][0-9]{7,14}|MG[0-9a-fA-F]{32})$', patternMessage: 'Informe um número no formato E.164 (ex.: +5511988771234) ou um Messaging Service SID (MG + 32 hexadecimais).' }
-    ]
-  },
-  {
     key: 'google_business', name: 'Google Business Profile', category: 'reviews',
     description: 'Nota, avaliações e link direto de avaliação da loja.',
     docsUrl: 'https://developers.google.com/my-business',
@@ -145,15 +135,6 @@ var EMBEDDED_PROVIDERS = [
     fields: [
       { name: 'accessToken', label: 'Access Token', type: 'secret', required: true, placeholder: 'APP_USR-… ou TEST-…', pattern: '^(APP_USR|TEST)-[A-Za-z0-9-]{20,}$', patternMessage: 'O Access Token começa com "APP_USR-" (produção) ou "TEST-" (teste).' },
       { name: 'publicKey', label: 'Public Key', type: 'text', required: true, placeholder: 'APP_USR-… ou TEST-…', pattern: '^(APP_USR|TEST)-[A-Za-z0-9-]{20,}$', patternMessage: 'A Public Key começa com "APP_USR-" ou "TEST-".' }
-    ]
-  },
-  {
-    key: 'stripe', name: 'Stripe', category: 'payments',
-    description: 'Checkout e links de pagamento com cartão internacional.',
-    docsUrl: 'https://docs.stripe.com/keys',
-    fields: [
-      { name: 'secretKey', label: 'Secret Key', type: 'secret', required: true, placeholder: 'sk_test_… ou sk_live_…', pattern: '^sk_(test|live)_[A-Za-z0-9]{10,}$', patternMessage: 'A Secret Key começa com "sk_test_" ou "sk_live_".' },
-      { name: 'webhookSecret', label: 'Webhook Signing Secret', type: 'secret', required: true, placeholder: 'whsec_…', pattern: '^whsec_[A-Za-z0-9]{10,}$', patternMessage: 'O Signing Secret começa com "whsec_".' }
     ]
   },
   {
@@ -180,18 +161,15 @@ var EMBEDDED_PROVIDERS = [
 var CATEGORY_LABELS = { messaging: 'Mensagens', reviews: 'Reputação', payments: 'Pagamentos', automation: 'Automação' };
 var PROVIDER_STYLE = {
   whatsapp: { icon: 'message', tone: 'wa' },
-  twilio_sms: { icon: 'phone', tone: 'sms' },
   google_business: { icon: 'star', tone: 'google' },
   mercadopago: { icon: 'zap', tone: 'pay' },
-  stripe: { icon: 'zap', tone: 'pay' },
   asaas: { icon: 'zap', tone: 'pay' },
   webhook: { icon: 'link', tone: 'hook' }
 };
 var CHANNELS = {
   whatsapp: ['whatsapp'],
-  sms: ['twilio_sms'],
   google: ['google_business'],
-  payments: ['mercadopago', 'stripe', 'asaas']
+  payments: ['mercadopago', 'asaas']
 };
 var STATUS_INFO = {
   connected: { label: 'Conectado', badge: 'badge-success', icon: 'check-circle' },
@@ -207,19 +185,15 @@ var API_SCOPES = [
 ];
 var DEMO_ERRORS = {
   whatsapp: '(#190) Invalid OAuth access token — o token foi recusado pela Graph API.',
-  twilio_sms: '20003 Authenticate — Account SID ou Auth Token incorretos.',
   google_business: 'PERMISSION_DENIED — a conta Google não gerencia este Place ID.',
   mercadopago: '401 invalid_token — Access Token inválido ou expirado.',
-  stripe: 'authentication_error — Invalid API Key provided.',
   asaas: '401 — API Key inválida para o ambiente selecionado.',
   webhook: 'O destino respondeu 401 ao validar a assinatura HMAC.'
 };
 var DEMO_OK = {
   whatsapp: 'Número verificado na Graph API. Qualidade: ALTA.',
-  twilio_sms: 'Conta Twilio ativa. Remetente validado.',
   google_business: 'Perfil encontrado: nota 4,8 com 327 avaliações.',
   mercadopago: 'Credenciais válidas. Conta habilitada para Pix e cartão.',
-  stripe: 'Chave válida. Conta com pagamentos habilitados.',
   asaas: 'API Key válida. Conta aprovada.',
   webhook: 'Destino respondeu 200 OK ao evento de teste (ping).'
 };
@@ -602,7 +576,7 @@ function injectSection() {
   section.setAttribute('aria-labelledby', 'integTitle');
   section.innerHTML = [
     '<div class="page-head">',
-    '  <div><span class="eyebrow">CONEXÕES</span><h1 id="integTitle">Integrações</h1><p>Conecte WhatsApp, SMS, Google e pagamentos para que os disparos saiam de verdade.</p></div>',
+    '  <div><span class="eyebrow">CONEXÕES</span><h1 id="integTitle">Integrações</h1><p>Conecte WhatsApp, Google e pagamentos para que os disparos saiam de verdade.</p></div>',
     '  <div class="head-actions integ-head-actions">',
     '    <span class="badge integ-mode" id="integMode" role="status" aria-live="polite"></span>',
     '    <button class="btn btn-primary" type="button" id="integAddBtn">' + icon('plus') + ' Adicionar integração</button>',
@@ -734,7 +708,7 @@ function renderMode() {
 function renderSummary() {
   var el = q('#integSummary');
   if (!el) return;
-  var chans = [['whatsapp', 'WhatsApp'], ['sms', 'SMS'], ['google', 'Google'], ['payments', 'Pagamentos']];
+  var chans = [['whatsapp', 'WhatsApp'], ['google', 'Google'], ['payments', 'Pagamentos']];
   el.innerHTML = chans.map(function (c) {
     var on = isConnected(c[0]);
     return '<span class="integ-chip ' + (on ? 'on' : '') + '"><span class="integ-dot" aria-hidden="true"></span>' + esc(c[1]) + ': <strong>' + (on ? 'ativo' : 'inativo') + '</strong></span>';

@@ -6,13 +6,10 @@ export function integrationOn(canal) {
     return window.OticaIntegrations ? !!window.OticaIntegrations.isConnected(canal) : !!state.integrations?.[canal];
   } catch (_) { return false; }
 }
-export function channelLabel(ch) { return ch === 'sms' ? 'SMS' : 'WhatsApp'; }
-/* Canal preferido se conectado; senão o outro canal de mensagem conectado; senão null. */
+export function channelLabel(ch) { return 'WhatsApp'; }
+/* Canal preferido se conectado; senão null. */
 export function resolveChannel(preferred) {
-  const first = preferred === 'sms' ? 'sms' : 'whatsapp';
-  const other = first === 'whatsapp' ? 'sms' : 'whatsapp';
-  if (integrationOn(first)) return first;
-  if (integrationOn(other)) return other;
+  if (integrationOn('whatsapp')) return 'whatsapp';
   return null;
 }
 export function channelNote(preferred) {

@@ -19,7 +19,7 @@ def test_clients_crud_and_search(client):
     assert c["ownerUserId"] == me["id"]
     assert c["purchaseDate"] == "2026-06-22" and c["returned"] is True
 
-    client.post("/api/clients", json={"name": "Rafael Mendes", "phone": "(21) 99741-8820", "channel": "SMS"})
+    client.post("/api/clients", json={"name": "Rafael Mendes", "phone": "(21) 99741-8820", "channel": "whatsapp"})
     assert len(client.get("/api/clients").json()) == 2
     found = client.get("/api/clients", params={"q": "acuvue"}).json()
     assert [x["name"] for x in found] == ["Mariana Costa"]
@@ -138,7 +138,7 @@ def test_users_admin_only_and_no_hash(app, client):
 
 def test_automations_and_settings(app, client):
     autos = client.get("/api/automations").json()
-    assert [a["id"] for a in autos] == ["repurchase", "rx", "checkin", "spa", "referral"]
+    assert [a["id"] for a in autos] == ["repurchase", "rx", "checkin", "spa", "referral", "ready"]
     assert all(a["on"] for a in autos)
     assert client.patch("/api/automations/spa", json={"on": False}).json()["on"] is False
     assert {a["id"]: a["on"] for a in client.get("/api/automations").json()}["spa"] is False
@@ -174,3 +174,29 @@ def test_uploads(client):
     assert client.post("/api/uploads", content=b"<script>alert(1)</script>", headers={"Content-Type": "image/png"}).status_code == 415
     big = PNG + b"0" * (2 * 1024 * 1024)
     assert client.post("/api/uploads", content=big, headers={"Content-Type": "image/png"}).status_code == 413
+
+
+def test_clients_bulk_import(client):
+    client.post("/api/clients", json={"name": "Já Existe", "phone": "(11) 98877-1234"})
+    prod = client.post("/api/products", json={"name": "Acuvue Oasys 6 meses", "category": "Lentes de contato"}).json()
+    r = client.post("/api/clients/import", json={"clients": [
+        {"name": "Ana Souza", "phone": "11 91234-5678", "product": "acuvue oasys 6 meses", "purchaseDate": "2026-05-10"},
+        {"name": "Duplicada", "phone": "+55 (11) 98877-1234"},          # já cadastrada (mesmos dígitos)
+        {"name": "Ana Repetida", "phone": "(11) 91234-5678"},            # repetida na própria planilha
+        {"name": "", "phone": "11 90000-0000"},                           # sem nome
+        {"name": "Data Ruim", "purchaseDate": "31/12/2026"},
+        {"name": "Canal Antigo", "phone": "21 99999-0000", "channel": "SMS"},
+    ]})
+    assert r.status_code == 200
+    out = r.json()
+    assert [c["name"] for c in out["created"]] == ["Ana Souza", "Canal Antigo"]
+    assert out["created"][0]["productId"] == prod["id"]
+    assert out["created"][1]["channel"] == "whatsapp"
+    assert out["duplicates"] == 2
+    assert [e["index"] for e in out["errors"]] == [3, 4]
+    assert len(client.get("/api/clients").json()) == 3
+
+
+@pytest.mark.parametrize("body,status", [({}, 422), ({"clients": []}, 422), ({"clients": [{"name": "X"}] * 5001}, 413)])
+def test_clients_bulk_import_limits(client, body, status):
+    assert client.post("/api/clients/import", json=body).status_code == status

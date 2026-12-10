@@ -1,7 +1,7 @@
 # ÓticaFlow - servidor local (FastAPI + SQLite)
 
 Servidor Python que guarda os dados da ótica em SQLite, serve o front (`frontend/`) na mesma origem e
-conecta as integrações reais (WhatsApp Cloud API, Twilio SMS, Google, Mercado Pago, Stripe, Asaas e webhooks).
+conecta as integrações reais (WhatsApp Cloud API, Google, Mercado Pago, Asaas e webhooks).
 
 - Interface: <http://localhost:8765>
 - Documentação interativa da API: <http://localhost:8765/docs> (OpenAPI em `/openapi.json`)
@@ -49,7 +49,7 @@ dados do modo demo, o front oferece uma vez importá-los com `POST /api/import/l
 | Variável | Padrão | Uso |
 |---|---|---|
 | `OTICAFLOW_DEMO_PROVIDERS` | desligado | `1` simula testes, envios e links de pagamento (sem internet). Links viram `/pay/demo/{id}`. |
-| `OTICAFLOW_PUBLIC_URL` | - | URL pública do túnel (ex.: `https://abc.trycloudflare.com`). Usada para montar as URLs de webhook, o callback do Twilio, a notificação do Mercado Pago, o redirect do OAuth do Google e para validar a assinatura do Twilio. |
+| `OTICAFLOW_PUBLIC_URL` | - | URL pública do túnel (ex.: `https://abc.trycloudflare.com`). Usada para montar as URLs de webhook, a notificação do Mercado Pago, o redirect do OAuth do Google. |
 | `OTICAFLOW_SECRET_KEY` | - | Chave Fernet (base64) que criptografa os segredos das integrações. Sem ela, é usada/gerada `backend/.secret_key`. |
 | `OTICAFLOW_SECRET_KEY_FILE` | `backend/.secret_key` | Caminho alternativo da chave. |
 | `OTICAFLOW_DATA_DIR` | `backend/data` | Pasta do banco (`oticaflow.db`) e dos uploads (`uploads/`, servidos em `/media`). |
@@ -60,7 +60,7 @@ dados do modo demo, o front oferece uma vez importá-los com `POST /api/import/l
 
 ## Expor webhooks na demonstração (cloudflared / ngrok)
 
-Meta, Twilio e os meios de pagamento precisam de uma URL HTTPS pública para chamar o servidor local.
+Meta e os meios de pagamento precisam de uma URL HTTPS pública para chamar o servidor local.
 
 ```bash
 # Cloudflare Tunnel (gratuito, sem conta para túnel rápido)
@@ -75,12 +75,10 @@ Integrações também mostra `webhookUrl` de cada integração):
 | Provedor | URL de webhook | Observações |
 |---|---|---|
 | WhatsApp (Meta) | `<url>/api/webhooks/whatsapp` | Em *Webhooks*, use o **Verify token** gerado pela integração e assine o campo `messages`. O **App Secret** é necessário para validar `X-Hub-Signature-256`. |
-| Twilio SMS | `<url>/api/webhooks/twilio` | Configure em *A message comes in* do número. Os envios já pedem `StatusCallback` quando há URL pública. Assinatura `X-Twilio-Signature` validada com o Auth Token. |
 | Mercado Pago | `<url>/api/webhooks/payments/mercadopago?i=<id da integração>` | O pagamento é confirmado consultando `GET /v1/payments/{id}` com o token da loja. |
-| Stripe | `<url>/api/webhooks/payments/stripe` | Eventos `checkout.session.completed`; informe o *Signing secret* (`whsec_...`). |
 | Asaas | `<url>/api/webhooks/payments/asaas?i=<id da integração>` | Eventos `PAYMENT_RECEIVED`/`PAYMENT_CONFIRMED`; confirmação consultando `GET /v3/payments/{id}`. |
 
-O que acontece: status de mensagem (WhatsApp/Twilio) atualiza o disparo correspondente; resposta de
+O que acontece: status de mensagem (WhatsApp) atualiza o disparo correspondente; resposta de
 cliente com palavras negativas ("dor", "incomodando", "quebrou", 😕 ...) cria um **alerta**; pagamento
 confirmado cria um disparo com `amount`/`revenue` (receita) e marca o cliente como `returned`.
 Tudo fica registrado em `GET /api/integration-events`.
@@ -116,9 +114,9 @@ Lista completa e testável em **`/docs`**. Resumo (JSON em camelCase, mesmos nom
 | Chaves de API | `GET/POST /api/apikeys`, `DELETE /api/apikeys/{id}` |
 | Mensagens | `POST /api/messages/send` `{clientId?, to, channel, body, templateName?, automation?}` |
 | Pagamentos | `POST /api/payments/links` `{amount, description, clientId?, provider?}` -> `{url}` |
-| Webhooks | `GET/POST /api/webhooks/whatsapp`, `POST /api/webhooks/twilio`, `POST /api/webhooks/payments/{provider}` |
+| Webhooks | `GET/POST /api/webhooks/whatsapp`, `POST /api/webhooks/payments/{provider}` |
 | Relatórios | `GET /api/reports/kpis` |
-| Importação | `POST /api/import/localstorage` (`?replace=true` apaga os dados da loja antes) |
+| Importação | `POST /api/import/localstorage` (`?replace=true` apaga os dados da loja antes); `POST /api/clients/import` com `{"clients": [...]}` (até 5000, mesmos campos de `POST /api/clients`) cadastra a base antiga de uma planilha: valida linha a linha (inválidas voltam em `errors` com o índice), ignora telefones já cadastrados (`duplicates`) e vincula `product` ao item do inventário de mesmo nome. |
 
 Notas para a camada `frontend/js/data/store.http.js` (já implementada):
 

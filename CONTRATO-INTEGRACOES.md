@@ -1,11 +1,10 @@
 # Contrato compartilhado entre frontend e backend (integrações)
 
-Chaves de provedor: `whatsapp` (WhatsApp Business Cloud API), `twilio_sms`, `google_business`, `mercadopago`, `stripe`, `asaas`, `webhook` (webhook de saída).
+Chaves de provedor: `whatsapp` (WhatsApp Business Cloud API), `google_business`, `mercadopago`, `asaas`, `webhook` (webhook de saída).
 Canais lógicos usados pelo app (`window.OticaIntegrations.isConnected(canal)`):
 - `whatsapp` -> algum `whatsapp` com status connected
-- `sms` -> algum `twilio_sms` connected
 - `google` -> algum `google_business` connected
-- `payments` -> algum `mercadopago` | `stripe` | `asaas` connected
+- `payments` -> algum `mercadopago` | `asaas` connected
 
 Evento global disparado em qualquer mudança: `window.dispatchEvent(new CustomEvent('oticaflow:integrations-changed'))`.
 

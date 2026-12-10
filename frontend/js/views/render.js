@@ -6,6 +6,7 @@ import { isModalOpen } from '../ui/modal.js';
 import { renderAlerts } from './alerts.js';
 import { renderAutomations, renderDispatches, renderPreview, renderSimulator } from './automations.js';
 import { currentDetailId, renderClients } from './clients.js';
+import { renderOrders } from './orders.js';
 import { renderAreaChart, renderBars, renderCarousel, renderDashAlerts, renderFunnel, renderKpis, renderTimeline } from './dashboard.js';
 import { renderInventory } from './inventory.js';
 import { renderOffers, renderReferrals } from './referrals.js';
@@ -15,7 +16,7 @@ import { renderNotifications } from './shell.js';
 import { renderSpa } from './spa.js';
 
 export function renderAll() {
-  renderClients(); renderAutomations(); renderSimulator(); renderDispatches(); renderAlerts(); renderSpa();
+  renderClients(); renderOrders(); renderAutomations(); renderSimulator(); renderDispatches(); renderAlerts(); renderSpa();
   renderReferrals(); renderProducts(); renderInventory(); renderCarousel(); renderNotifications();
   renderOffers(); renderReports(); renderTimeline(); renderBars(); renderAreaChart(); renderFunnel(); renderDashAlerts(); renderKpis();
 }

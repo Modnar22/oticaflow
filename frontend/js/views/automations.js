@@ -54,7 +54,7 @@ function previewNotes(tpl, channel) {
   const autoId = AUTOMATION_BY_TEMPLATE[tpl.automation];
   const msgs = [];
   if (autoId && !isAutomationOn(autoId)) msgs.push(t('Automação "{titulo}" pausada: envio bloqueado.', { titulo: automationTitle(autoId) }));
-  if (!resolved) msgs.push('Nenhum canal conectado (WhatsApp/SMS): envio automático bloqueado — use "Abrir no WhatsApp".');
+  if (!resolved) msgs.push('Nenhum canal conectado: envio automático bloqueado — use "Abrir no WhatsApp".');
   else if (resolved !== channel) msgs.push(t('{canal} não conectado: o envio sairá por {destino}.', { canal: channelLabel(channel), destino: channelLabel(resolved) }));
   if (!integrationOn('payments') && (tpl.links || []).some((l) => isPaymentLink(l) || /1 clique/i.test(l.label))) msgs.push('Pagamentos desconectado: o link "1 clique" vira "Falar com a ótica".');
   if (!integrationOn('google') && (tpl.links || []).some((l) => isGoogleLink(l))) msgs.push('Google desconectado: o link de avaliação foi removido.');
@@ -67,9 +67,8 @@ export function renderPreview() {
   const tpl = selectedTemplate();
   const c = findClient($('#simClient').value) || owned(state.clients)[0];
   const channel = selectedChannel();
-  $('#phoneMock').classList.toggle('sms', channel === 'sms');
   $('#phoneTitle').textContent = currentBrand();
-  $('#phoneStatus').textContent = channel === 'whatsapp' ? 'online • WhatsApp' : 'SMS • +55 11 4000-2200';
+  $('#phoneStatus').textContent = 'online • WhatsApp';
   const body = renderTemplateBody(tpl, c);
   const links = effectiveLinks(tpl).map((l) => `<span class="bubble-link" role="link" aria-disabled="true">${esc(l.label)}</span>`).join('');
   const screen = $('#phoneScreen');
@@ -106,7 +105,7 @@ export function renderDispatches() {
   const list = owned(state.dispatches);
   $('#dispatchBody').innerHTML = list.map((d) => `<tr>
     <td><strong style="color:var(--ink)">${esc(d.client)}</strong></td><td>${esc(t(d.automation || ''))}</td>
-    <td>${d.channel === 'WhatsApp' ? '<span class="badge badge-success">WhatsApp</span>' : d.channel === 'SMS' ? '<span class="badge badge-info">SMS</span>' : `<span class="badge badge-neutral">${esc(t(d.channel))}</span>`}</td>
+    <td>${d.channel === 'WhatsApp' ? '<span class="badge badge-success">WhatsApp</span>' : `<span class="badge badge-neutral">${esc(t(d.channel))}</span>`}</td>
     <td>${esc(dispatchWhen(d))}</td><td>${esc(t(d.result || ''))}</td><td><span class="badge badge-neutral">${esc(t(d.status || 'enviado'))}</span></td></tr>`).join('') || `<tr class="empty-row"><td colspan="6">${t('Nenhum disparo registrado ainda.')}</td></tr>`;
   $('#dispatchCount').textContent = t('{n} disparos • {a}/{b} no mês', { n: messageDispatches().length, a: sentThisMonth(), b: monthlyLimit() });
 }

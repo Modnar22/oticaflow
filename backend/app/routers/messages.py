@@ -1,4 +1,4 @@
-"""Envio de mensagens (WhatsApp/SMS) e links de pagamento, usando as integrações conectadas."""
+"""Envio de mensagens (WhatsApp) e links de pagamento, usando as integrações conectadas."""
 from __future__ import annotations
 
 import sqlite3
@@ -9,16 +9,16 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from starlette.concurrency import run_in_threadpool
 
-from .. import db, providers
+from .. import audit, db, providers
 from ..schemas import PaymentLinkIn, SendIn
 from ..security import Ctx, current_ctx, get_db
-from ..services import (AUTOMATIONS, automation_id, automation_states, base_url, connected_integration, emit_event,
+from ..services import (AUTOMATIONS, TRANSACTIONAL_AUTOMATIONS, automation_id, client_opted_out, automation_states, base_url, connected_integration, emit_event,
                         get_client, get_settings, insert_entity, money_label, month_dispatch_count)
 from .webhooks import record_payment
 
 router = APIRouter(tags=["mensagens e pagamentos"])
 
-CHANNEL_LABEL = {"whatsapp": "WhatsApp", "sms": "SMS"}
+CHANNEL_LABEL = {"whatsapp": "WhatsApp"}
 
 
 @router.post("/api/messages/send", status_code=201)
@@ -33,6 +33,9 @@ async def send_message(body: SendIn, request: Request, ctx: Ctx = Depends(curren
     if not to:
         raise HTTPException(422, "Informe o telefone de destino (to) ou um cliente com telefone.")
     aid = automation_id(body.automation)
+    if client_opted_out(client) and aid not in TRANSACTIONAL_AUTOMATIONS:
+        raise HTTPException(409, f"{client['name']} pediu para não receber mensagens (LGPD). Só avisos de serviço,"
+                                 " como óculos prontos, podem ser enviados.")
     if aid and not automation_states(conn, ctx.user_id)[aid]:
         title = next(a["title"] for a in AUTOMATIONS if a["id"] == aid)
         raise HTTPException(409, f"A automação '{title}' está pausada. Ative-a para enviar esta mensagem.")
@@ -46,11 +49,7 @@ async def send_message(body: SendIn, request: Request, ctx: Ctx = Depends(curren
     row, config, secrets = found
     demo = request.app.state.settings.demo_providers
     try:
-        if body.channel == "whatsapp":
-            ext = await run_in_threadpool(providers.send_whatsapp, config, secrets, to, body.body, body.templateName, demo)
-        else:
-            callback = (request.app.state.settings.public_url + "/api/webhooks/twilio") if request.app.state.settings.public_url else None
-            ext = await run_in_threadpool(providers.send_sms, config, secrets, to, body.body, demo, callback)
+        ext = await run_in_threadpool(providers.send_whatsapp, config, secrets, to, body.body, body.templateName, demo)
     except providers.ProviderError as exc:
         db.log_event(conn, ctx.shop_id, row["provider"], row["id"], "error", "error", f"Falha ao enviar para {to}: {exc}")
         raise HTTPException(502, f"Falha ao enviar pelo {label}: {exc}")
@@ -66,6 +65,8 @@ async def send_message(body: SendIn, request: Request, ctx: Ctx = Depends(curren
     who = client["name"] if client else to
     db.log_event(conn, ctx.shop_id, row["provider"], row["id"], "send", "ok",
                  f"Mensagem enviada para {who}" + (" (simulada, modo demo)." if demo else "."))
+    audit.record(conn, ctx.shop_id, ctx.user_id, "create", "dispatches", dispatch["id"],
+                 f'Mensagem "{automation_name}" enviada para {who} pelo {label}')
     emit_event(request, ctx.shop_id, "dispatch.created", dispatch)
     return {"ok": True, "demo": demo, "externalId": ext, "dispatch": dispatch}
 
@@ -78,7 +79,7 @@ async def create_payment_link(body: PaymentLinkIn, request: Request, ctx: Ctx = 
     keys = [body.provider] if body.provider else providers.CHANNEL_PROVIDERS["payments"]
     found = connected_integration(request, conn, ctx.shop_id, keys)
     if not found:
-        raise HTTPException(409, "Nenhum meio de pagamento conectado. Configure Mercado Pago, Stripe ou Asaas em Integrações.")
+        raise HTTPException(409, "Nenhum meio de pagamento conectado. Configure Mercado Pago ou Asaas em Integrações.")
     row, config, secrets = found
     demo = request.app.state.settings.demo_providers
     link_id = db.new_id()
@@ -103,6 +104,8 @@ async def create_payment_link(body: PaymentLinkIn, request: Request, ctx: Ctx = 
                   body.amount, body.description, url, ref, "open", db.now_iso()))
     db.log_event(conn, ctx.shop_id, row["provider"], row["id"], "send", "ok",
                  f"Link de pagamento de {money_label(body.amount)} criado" + (" (demo)." if demo else "."))
+    audit.record(conn, ctx.shop_id, ctx.user_id, "create", "payment_links", link_id,
+                 f"Link de pagamento de {money_label(body.amount)} criado: {body.description}")
     return {"id": link_id, "url": url, "provider": row["provider"], "demo": demo, "amount": body.amount}
 
 

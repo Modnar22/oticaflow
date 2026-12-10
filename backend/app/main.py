@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import db
 from .config import VERSION, Settings, load_settings
-from .routers import apikeys, auth, entities, importer, integrations, messages, reports, webhooks
+from .routers import apikeys, auth, entities, importer, integrations, messages, privacy, reports, webhooks
 from .security import LoginRateLimiter, csrf_violation, get_db, load_fernet, resolve_ctx
 
 FIELD_LABELS = {"body": "corpo", "query": "parâmetro"}
@@ -49,6 +49,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
         if request.url.path.startswith("/api/"):
             response.headers.setdefault("Cache-Control", "no-store")
+        elif not request.url.path.startswith("/media/"):
+            # Telas do sistema: o navegador sempre confere se há versão nova (ETag), para não misturar
+            # arquivos antigos e novos depois de uma atualização.
+            response.headers.setdefault("Cache-Control", "no-cache")
         return response
 
     @app.exception_handler(RequestValidationError)
@@ -72,7 +76,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {"ok": True, "version": VERSION, "auth": authed, "demoProviders": settings.demo_providers}
 
     for r in (auth.router, entities.router, integrations.router, apikeys.router, webhooks.router,
-              messages.router, reports.router, importer.router):
+              messages.router, reports.router, importer.router, privacy.router):
         app.include_router(r)
 
     @app.api_route("/api/{rest:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"], include_in_schema=False)

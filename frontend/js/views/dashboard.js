@@ -9,7 +9,7 @@ import { CATEGORY_IMAGES } from '../domain/catalog.js';
 import { resolveChannel } from '../domain/channels.js';
 import { activeAlerts, alertAgo, clientEvents, findClient } from '../domain/events.js';
 import {
-  channelSplit, currentRange, messageDispatches, monthRevenue, monthlyLimit, returnStats, revenueBuckets,
+  currentRange, messageDispatches, monthRevenue, monthlyLimit, returnStats, revenueBuckets,
   revenueEntries, sentThisMonth, totalSent
 } from '../domain/metrics.js';
 import { automationList, isAutomationOn, owned, us } from '../domain/session.js';
@@ -46,8 +46,6 @@ function renderKpiCards() {
   const dispatches = messageDispatches(), alerts = activeAlerts();
   const { returned, rate: returnRate } = returnStats();
   const previousRate = Number(settings.returnPrevious) || 0;
-  const { wa, sms } = channelSplit();
-  const dispatchTotal = wa + sms || 1;
   const revMonth = monthRevenue();
   const sentMonth = sentThisMonth();
 
@@ -64,7 +62,7 @@ function renderKpiCards() {
   deltaEl($('#deltaSent'), pctChange(sentMonth, sentPrev), '', sentPrev > 0);
   deltaEl($('#deltaReturn'), Math.round((returnRate - previousRate) * 10) / 10, ' p.p.', previousRate > 0);
   $('#footRevenue').textContent = revPrev > 0 ? (Number(settings.revenuePrevious) ? t('vs. {valor} no período anterior', { valor: money(revPrev) }) : t('vs. {valor} no mês anterior', { valor: money(revPrev) })) : t('Compras registradas neste mês');
-  $('#footSent').textContent = dispatches.length ? `WhatsApp ${Math.round(wa / dispatchTotal * 100)}% • SMS ${Math.round(sms / dispatchTotal * 100)}%` : t('Nenhum disparo registrado');
+  $('#footSent').textContent = dispatches.length ? t('{n} disparos pelo WhatsApp', { n: dispatches.length }) : t('Nenhum disparo registrado');
   $('#footReturn').textContent = returned === 1 ? t('{n} cliente voltou à loja', { n: returned }) : t('{n} clientes voltaram à loja', { n: returned });
   $('#footRisk').textContent = isAutomationOn('checkin') ? t('{n} check-ins com desconforto', { n: alerts.length }) : t('Check-in pausado: alertas suspensos');
 
@@ -173,7 +171,7 @@ export function renderTimeline() {
     wrap.innerHTML += `<p class="timeline-note">${t('{n} automação(ões) pausada(s): {lista}. Os lembretes correspondentes foram suspensos.', { n: paused.length, lista: paused.map((a) => esc(a.title)).join(', ') })}</p>`;
   }
   if (!resolveChannel('whatsapp')) {
-    wrap.innerHTML += '<p class="timeline-note">Nenhum canal de mensagem conectado: os disparos agendados não serão enviados até você conectar WhatsApp ou SMS.</p>';
+    wrap.innerHTML += '<p class="timeline-note">Nenhum canal de mensagem conectado: os disparos agendados não serão enviados até você conectar WhatsApp.</p>';
   }
 }
 

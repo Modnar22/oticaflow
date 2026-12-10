@@ -17,6 +17,7 @@ import { bindAlerts } from './views/alerts.js';
 import { bindAuth, offerImportIfNeeded, showLogin, showOnboarding } from './views/auth.js';
 import { bindAutomations } from './views/automations.js';
 import { bindClients } from './views/clients.js';
+import { bindOrders } from './views/orders.js';
 import { bindDashboard, renderDashAlerts, renderKpis } from './views/dashboard.js';
 import { bindInventory } from './views/inventory.js';
 import { bindReferrals } from './views/referrals.js';
@@ -41,6 +42,7 @@ function bindAll() {
   bindShell();
   bindDashboard();
   bindClients();
+  bindOrders();
   bindInventory();
   bindAutomations();
   bindAlerts();

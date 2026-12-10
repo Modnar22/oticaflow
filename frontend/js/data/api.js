@@ -9,7 +9,7 @@ export function useStore(s) { store = s; runtime.mode = s.mode; }
 
 const COLLECTION = {
   clients: 'clients', products: 'products', dispatches: 'dispatches', alerts: 'alerts', checkins: 'checkins',
-  referrals: 'referrals', offers: 'offers', spa: 'spa', templates: 'customTemplates', purchases: 'purchases'
+  referrals: 'referrals', offers: 'offers', spa: 'spa', templates: 'customTemplates', purchases: 'purchases', orders: 'orders'
 };
 const CLIENT_LINKED = ['alerts', 'checkins', 'referrals', 'purchases'];
 
@@ -44,8 +44,26 @@ function entity(name) {
   };
 }
 
+/* Clientes ganham o cadastro em lote (importação de planilha). Sem endpoint próprio (modo demo), cria um a um. */
+function clientsEntity() {
+  const base = entity('clients');
+  base.importMany = async (rows) => {
+    let res;
+    if (store.importClients) res = await store.importClients(rows);
+    else {
+      const created = [];
+      for (const r of rows) created.push(await store.create('clients', r));
+      res = { created, errors: [], duplicates: 0 };
+    }
+    state.clients.unshift(...[...res.created].reverse());
+    store.persist();
+    return res;
+  };
+  return base;
+}
+
 export const api = {
-  clients: entity('clients'),
+  clients: clientsEntity(),
   products: entity('products'),
   dispatches: entity('dispatches'),
   alerts: entity('alerts'),
@@ -55,6 +73,7 @@ export const api = {
   spa: entity('spa'),
   templates: entity('templates'),
   purchases: entity('purchases'),
+  orders: entity('orders'),
 
   /* Configurações do usuário ativo (marca, limite, parâmetros, período do gráfico...). */
   settings: {

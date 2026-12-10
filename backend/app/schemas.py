@@ -61,6 +61,39 @@ def _lower(v: Any) -> Any:
     return v.strip().lower() if isinstance(v, str) else v
 
 
+def _channel(v: Any) -> Any:
+    # "sms" vinha de dados antigos (canal removido): passa a ser WhatsApp.
+    v = _lower(v)
+    return "whatsapp" if v == "sms" else v
+
+
+def _check_cpf(v: str) -> str:
+    digits = re.sub(r"\D", "", v or "")
+    if not digits:
+        return ""
+    if len(digits) != 11 or digits == digits[0] * 11:
+        raise ValueError("CPF inválido")
+    for size in (9, 10):
+        total = sum(int(d) * w for d, w in zip(digits[:size], range(size + 1, 1, -1)))
+        check = (total * 10) % 11 % 10
+        if check != int(digits[size]):
+            raise ValueError("CPF inválido")
+    return digits
+
+
+def _check_cep(v: str) -> str:
+    digits = re.sub(r"\D", "", v or "")
+    if digits and len(digits) != 8:
+        raise ValueError("CEP inválido (8 dígitos)")
+    return digits
+
+
+def _check_birth(v: str) -> str:
+    if v and not ("1900-01-01" <= v <= date.today().isoformat()):
+        raise ValueError("data de nascimento fora do intervalo")
+    return v
+
+
 def _today() -> str:
     return date.today().isoformat()
 
@@ -73,7 +106,13 @@ Phone = Annotated[str, BeforeValidator(_to_str), AfterValidator(_check_phone)]
 Email = Annotated[str, BeforeValidator(_to_str), AfterValidator(_check_email)]
 Money = Annotated[float, Field(ge=0, le=100_000_000)]
 Count = Annotated[int, Field(ge=0, le=10_000_000)]
-Channel = Annotated[Literal["whatsapp", "sms"], BeforeValidator(_lower)]
+Channel = Annotated[Literal["whatsapp"], BeforeValidator(_channel)]
+Cpf = Annotated[str, BeforeValidator(_to_str), AfterValidator(_check_cpf)]
+Cep = Annotated[str, BeforeValidator(_to_str), AfterValidator(_check_cep)]
+UF = Literal["", "AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA", "PB", "PR", "PE",
+             "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO"]
+# LGPD: "" = não informado (recebe lembretes até pedir para sair), granted = autorizou, denied = recusou ou pediu SAIR
+Consent = Annotated[Literal["", "granted", "denied"], BeforeValidator(_lower)]
 
 
 class Base(BaseModel):
@@ -97,6 +136,19 @@ class ClientIn(Base):
     tone: Text = ""
     returned: bool = False
     notes: Text = ""
+    # cadastro completo
+    cpf: Cpf = ""
+    birthDate: Annotated[str, BeforeValidator(_to_str), AfterValidator(_check_date), AfterValidator(_check_birth)] = ""
+    cep: Cep = ""
+    street: Text = ""
+    number: Annotated[str, BeforeValidator(_to_str), Field(max_length=20)] = ""
+    complement: Text = ""
+    district: Text = ""
+    uf: Annotated[UF, BeforeValidator(lambda v: _to_str(v).strip().upper() if v is not None else "")] = ""
+    # LGPD
+    consent: Consent = ""
+    consentAt: Text = ""
+    consentSource: Text = ""
 
 
 class StockMovement(Base):
@@ -224,6 +276,68 @@ class PurchaseIn(Base):
     source: Annotated[Literal["repurchase", "rx", "spa", "referral", "payment", "other"], BeforeValidator(_lower)] = "other"
 
 
+OrderStatus = Literal["aguardando", "laboratorio", "montagem", "pronto", "entregue", "cancelado"]
+ORDER_FLOW = ["aguardando", "laboratorio", "montagem", "pronto", "entregue"]
+
+
+class OrderItem(Base):
+    kind: Annotated[Literal["armacao", "lente", "tratamento", "servico", "outro"], BeforeValidator(_lower)] = "outro"
+    productId: Optional[str] = None
+    description: Name
+    qty: Annotated[int, Field(ge=1, le=999)] = 1
+    unitPrice: Money = 0
+
+
+class OrderPayment(Base):
+    method: Annotated[Literal["dinheiro", "pix", "credito", "debito", "boleto", "crediario", "outro"],
+                      BeforeValidator(_lower)] = "dinheiro"
+    amount: Annotated[float, Field(gt=0, le=1_000_000)]
+    installments: Annotated[int, Field(ge=1, le=24)] = 1
+    date: IsoDate = Field(default_factory=_today)
+    note: Text = ""
+
+
+class OrderStatusEntry(Base):
+    status: OrderStatus
+    at: Text = ""
+    by: Text = ""
+
+
+class OrderIn(Base):
+    """Venda + ordem de serviço. Totais são sempre recalculados aqui (o valor enviado é ignorado)."""
+    number: Annotated[int, Field(ge=0)] = 0  # atribuído pelo servidor
+    clientId: str = Field(min_length=1)
+    clientName: Text = ""
+    date: IsoDate = Field(default_factory=_today)
+    expectedDate: IsoDate = ""
+    lab: Text = ""
+    source: Annotated[Literal["repurchase", "rx", "spa", "referral", "payment", "other"], BeforeValidator(_lower)] = "other"
+    items: list[OrderItem] = Field(min_length=1, max_length=50)
+    discount: Money = 0
+    subtotal: Money = 0
+    total: Money = 0
+    payments: list[OrderPayment] = Field(default_factory=list, max_length=60)
+    paid: Money = 0
+    balance: Money = 0
+    status: Annotated[OrderStatus, BeforeValidator(_lower)] = "aguardando"
+    statusHistory: list[OrderStatusEntry] = Field(default_factory=list, max_length=100)
+    notes: Text = ""
+    purchaseId: Optional[str] = None
+    readyNotifiedAt: Text = ""
+
+    @model_validator(mode="after")
+    def _totals(self):
+        self.subtotal = round(sum(i.qty * i.unitPrice for i in self.items), 2)
+        if self.discount > self.subtotal:
+            raise ValueError("o desconto não pode ser maior que o valor dos itens")
+        self.total = round(self.subtotal - self.discount, 2)
+        self.paid = round(sum(p.amount for p in self.payments), 2)
+        if self.paid > self.total + 0.005:
+            raise ValueError("os pagamentos somam mais que o total da venda")
+        self.balance = round(self.total - self.paid, 2)
+        return self
+
+
 class TemplateLink(Base):
     label: Text
     url: Text
@@ -249,6 +363,7 @@ ENTITY_MODELS: dict[str, type[Base]] = {
     "spa": SpaIn,
     "templates": TemplateIn,
     "purchases": PurchaseIn,
+    "orders": OrderIn,
 }
 
 
@@ -320,6 +435,10 @@ class SettingsPatch(Base):
     notifReadSig: Optional[Annotated[str, Field(max_length=4000)]] = None
     theme: Optional[Literal["azul", "verde", "vinho", "ambar", "roxo", "grafite"]] = None
     lang: Optional[Literal["pt", "en", "es"]] = None
+    # dados da ótica para a política de privacidade (LGPD)
+    lgpdCnpj: Optional[Annotated[str, Field(max_length=20)]] = None
+    lgpdContact: Optional[Annotated[str, Field(max_length=200)]] = None
+    lgpdAddress: Optional[Annotated[str, Field(max_length=300)]] = None
 
 
 class AutomationPatch(Base):
@@ -359,4 +478,4 @@ class PaymentLinkIn(Base):
     amount: Annotated[float, Field(gt=0, le=1_000_000)]
     description: Name
     clientId: Optional[str] = None
-    provider: Optional[Literal["mercadopago", "stripe", "asaas"]] = None
+    provider: Optional[Literal["mercadopago", "asaas"]] = None

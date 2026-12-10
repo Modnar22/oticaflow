@@ -4,18 +4,33 @@ import { api } from '../data/api.js';
 import { isServer } from '../data/state.js';
 import { goIntegrations, switchView } from '../ui/nav.js';
 import { toast } from '../ui/toast.js';
-import { SEED_TEMPLATES } from './catalog.js';
+import { OPT_OUT_FOOTER, SEED_TEMPLATES, TRANSACTIONAL_AUTOMATIONS } from './catalog.js';
 import { channelLabel, effectiveLinks, integrationOn, isPaymentLink, resolveChannel } from './channels.js';
 import { monthlyLimit, productForClient, sentThisMonth } from './metrics.js';
 import { automationTitle, currentBrand, isAutomationOn } from './session.js';
 
-/* Texto do template com as variáveis do cliente. */
-export function renderTemplateBody(t, c) {
+/* Texto do template com as variáveis do cliente. vars: { os, saldo } para o aviso de óculos prontos. */
+export function renderTemplateBody(t, c, vars = {}) {
   return t.body.replaceAll('{{nome}}', c?.name.split(' ')[0] || ' cliente')
     .replaceAll('{{produto}}', c?.product || 'seu produto')
     .replaceAll('{{data}}', c?.lensEnd ? fmtFull(c.lensEnd) : c?.rxExpiry ? fmtFull(c.rxExpiry) : 'em breve')
+    .replaceAll('{{os}}', vars.os || '123')
+    .replaceAll('{{saldo}}', vars.saldo || '')
     .replaceAll('Ótica Flow', currentBrand());
 }
+
+/* ---------- LGPD ---------- */
+/* Aviso de serviço (ex.: óculos prontos) não é marketing: sai mesmo para quem respondeu SAIR e não leva o rodapé. */
+export function isTransactional(t, automationId = null) {
+  return !!t?.transactional || TRANSACTIONAL_AUTOMATIONS.has(automationId) || TRANSACTIONAL_AUTOMATIONS.has(t?.automation);
+}
+export function optedOut(client) { return client?.consent === 'denied'; }
+/* Mensagem de bloqueio (ou '') para um envio de marketing a quem pediu para sair. */
+export function consentBlock(client, template = null, automationId = null) {
+  if (!optedOut(client) || isTransactional(template, automationId)) return '';
+  return `${client.name} pediu para não receber mensagens (LGPD). Só avisos de serviço, como óculos prontos, podem ser enviados.`;
+}
+export function withFooter(body, t, automationId = null) { return isTransactional(t, automationId) ? body : `${body}\n\n${OPT_OUT_FOOTER}`; }
 export function templateForAutomation(automationId) { return SEED_TEMPLATES.find((t) => t.id === automationId) || null; }
 
 const FALLBACK_TEMPLATE = { name: 'Lembrete manual', body: 'Olá, {{nome}}! Passando para lembrar do seu {{produto}}. Qualquer dúvida, é só responder esta mensagem.', links: [] };
@@ -46,12 +61,12 @@ export function waDigits(phone) {
 }
 export function waUrl(digits, text) { return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`; }
 /* Mesmo texto do simulador: variáveis substituídas + links do template (ajustados às integrações). */
-export function manualMessageBody(t, client) {
+export function manualMessageBody(t, client, vars = {}, automationId = null) {
   const tpl = t || FALLBACK_TEMPLATE;
-  let body = renderTemplateBody(tpl, client);
+  let body = renderTemplateBody(tpl, client, vars);
   const parts = effectiveLinks(tpl).map((l) => `${l.label}: ${/^https?:/.test(l.url) ? l.url : 'https://' + l.url}`);
   if (parts.length) body += '\n\n' + parts.join('\n');
-  return body;
+  return withFooter(body, tpl, automationId);
 }
 /* Estado do botão "Abrir no WhatsApp" para um cliente. */
 export function manualWaState(client) {
@@ -75,15 +90,17 @@ export function styleManualWaButton(btn, sendBtn, client) {
 /* Abre wa.me em nova aba e registra o disparo "enviado manualmente". Não exige integração,
    mas respeita automação pausada e limite mensal. A aba é aberta antes de qualquer await
    (bloqueadores de pop-up exigem o clique do usuário). Retorna o disparo ou null. */
-export async function sendManualWhatsapp({ client, template = null, automationId = null }) {
+export async function sendManualWhatsapp({ client, template = null, automationId = null, vars = {} }) {
   const st = manualWaState(client);
   if (!st.ok) { toast(st.hint, 'error'); return null; }
+  const blocked = consentBlock(client, template, automationId);
+  if (blocked) { toast(blocked, 'error'); return null; }
   if (automationId && !isAutomationOn(automationId)) {
     toast(`A automação "${automationTitle(automationId)}" está pausada. Ative-a em Automações para enviar.`, 'error', { label: 'Abrir Automações', onClick: () => switchView('automations') });
     return null;
   }
   if (!checkLimit(1)) return null;
-  const body = manualMessageBody(template, client);
+  const body = manualMessageBody(template, client, vars, automationId);
   const url = waUrl(st.digits, body);
   window.open(url, '_blank', 'noopener');
   const automation = automationId ? automationTitle(automationId) : (template?.name || 'Lembrete manual');
@@ -100,8 +117,8 @@ export async function sendManualWhatsapp({ client, template = null, automationId
 }
 
 /* Corpo final: texto + links (no servidor, o link de pagamento real substitui o placeholder). */
-async function composeBody(t, client) {
-  let body = renderTemplateBody(t, client);
+async function composeBody(t, client, vars = {}, automationId = null) {
+  let body = renderTemplateBody(t, client, vars);
   let paymentUrl = '';
   const links = effectiveLinks(t);
   const parts = [];
@@ -118,13 +135,15 @@ async function composeBody(t, client) {
     parts.push(`${l.label}: ${/^https?:/.test(url) ? url : 'https://' + url}`);
   }
   if (parts.length) body += '\n\n' + parts.join('\n');
-  return { body, paymentUrl };
+  return { body: withFooter(body, t, automationId), paymentUrl };
 }
 
 /* Envia para um cliente. Retorna { dispatch, channel, fallback } ou lança erro (com status no servidor).
    template: objeto de template (opcional); automation: nome exibido no histórico (demo);
    serverAutomation: id/alias enviado ao servidor, que bloqueia (409) se a automação estiver pausada. */
-export async function deliver({ client, preferred, automation, serverAutomation, template = null, result = 'Enviado • aguardando resposta' }) {
+export async function deliver({ client, preferred, automation, serverAutomation, template = null, result = 'Enviado • aguardando resposta', vars = {} }) {
+  const blocked = consentBlock(client, template, serverAutomation);
+  if (blocked) throw Object.assign(new Error(blocked), { status: 409 });
   if (!isServer()) {
     const ch = resolveChannel(preferred);
     if (!ch) return null;
@@ -134,7 +153,7 @@ export async function deliver({ client, preferred, automation, serverAutomation,
   // No servidor, a decisão final (canal conectado, automação pausada, limite) é dele: o 409 vira toast.
   const ch = resolveChannel(preferred) || preferred;
   const t = template || FALLBACK_TEMPLATE;
-  const { body, paymentUrl } = await composeBody(t, client);
+  const { body, paymentUrl } = await composeBody(t, client, vars, serverAutomation);
   const res = await api.messages.send({
     clientId: client.id, to: client.phone || '', channel: ch, body,
     automation: serverAutomation || automation, templateName: template?.name || automation
@@ -163,7 +182,7 @@ export function showSendError(err, manual = null) {
 
 /* ---------- Bloqueios do modo demo (no servidor, quem decide é a API) ---------- */
 export function blockNoChannel(manual = null) {
-  toast(manual ? 'Nenhum canal de mensagem conectado (WhatsApp ou SMS): o envio automático foi bloqueado. Envie manualmente pelo WhatsApp.' : 'Nenhum canal de mensagem conectado (WhatsApp ou SMS). O envio foi bloqueado.', 'error',
+  toast(manual ? 'Nenhum canal de mensagem conectado: o envio automático foi bloqueado. Envie manualmente pelo WhatsApp.' : 'Nenhum canal de mensagem conectado. O envio foi bloqueado.', 'error',
     [manual ? { label: 'Abrir no WhatsApp', onClick: manual } : null, { label: 'Configurar integrações', onClick: goIntegrations }]);
 }
 export function checkLimit(count = 1) {

@@ -4,7 +4,7 @@ import { STATE_VERSION, defaultUserSettings, normalizeProduct } from './seed.js'
 import { runtime, setState, state } from './state.js';
 
 const PATHS = { templates: 'templates' };
-const COLLECTIONS = ['clients', 'products', 'dispatches', 'alerts', 'checkins', 'referrals', 'offers', 'spa', 'templates', 'purchases'];
+const COLLECTIONS = ['clients', 'products', 'dispatches', 'alerts', 'checkins', 'referrals', 'offers', 'spa', 'templates', 'purchases', 'orders'];
 const DISPATCH_STATUS = { sent: 'enviado', queued: 'na fila', delivered: 'entregue', read: 'lido', failed: 'falhou', paid: 'pago' };
 const SERVER_FIELDS = ['id', 'ownerUserId', 'createdAt', 'updatedAt'];
 
@@ -86,7 +86,7 @@ async function loadAll(user) {
   const users = user.access === 'admin' ? await http('/api/users') : [user];
   const s = {
     version: STATE_VERSION,
-    integrations: { whatsapp: false, sms: false, google: false, payments: false },
+    integrations: { whatsapp: false, google: false, payments: false },
     users: users.map(userItem),
     currentUserId: user.id,
     onboarded: true,
@@ -105,6 +105,11 @@ export const httpStore = {
   async get(name, id) { return normalize(name, await http(`${pathOf(name)}/${encodeURIComponent(id)}`)); },
   async create(name, data) {
     return normalize(name, await http(pathOf(name), { method: 'POST', body: await outgoing(name, data) }));
+  },
+  /* Cadastro em lote: o servidor valida linha a linha e ignora telefones já cadastrados. */
+  async importClients(rows) {
+    const res = await http('/api/clients/import', { method: 'POST', body: { clients: rows } });
+    return { ...res, created: (res.created || []).map((r) => normalize('clients', r)) };
   },
   async update(name, id, patch) {
     return normalize(name, await http(`${pathOf(name)}/${encodeURIComponent(id)}`, { method: 'PATCH', body: await outgoing(name, patch) }));

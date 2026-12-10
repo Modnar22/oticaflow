@@ -29,7 +29,6 @@ def kpis(mine: bool = False, ctx: Ctx = Depends(current_ctx), conn: sqlite3.Conn
     returned = sum(1 for c in clients if c.get("returned"))
     attention_ids = {a.get("clientId") for a in alerts if a.get("clientId")}
     wa = sum(1 for d in month_d if str(d.get("channel", "")).lower() == "whatsapp")
-    sms = sum(1 for d in month_d if str(d.get("channel", "")).lower() == "sms")
     weekly = [0.0] * 8
     for d in dispatches:
         try:
@@ -40,7 +39,7 @@ def kpis(mine: bool = False, ctx: Ctx = Depends(current_ctx), conn: sqlite3.Conn
         if 0 <= idx < 8 and age >= 0:
             weekly[idx] += amount(d)
     limit = get_settings(conn, ctx.shop_id, ctx.user_id).get("monthlyLimit") or 0
-    month_sent = sum(1 for d in month_d if str(d.get("channel", "")).lower() in ("whatsapp", "sms"))
+    month_sent = sum(1 for d in month_d if str(d.get("channel", "")).lower() == "whatsapp")
     return {
         "month": month,
         "revenueMonth": round(sum(amount(d) for d in month_d), 2),
@@ -48,7 +47,7 @@ def kpis(mine: bool = False, ctx: Ctx = Depends(current_ctx), conn: sqlite3.Conn
         "dispatchesMonth": len(month_d),
         "messagesMonth": month_sent,
         "dispatchesTotal": len(dispatches),
-        "channelSplit": {"whatsapp": wa, "sms": sms},
+        "channelSplit": {"whatsapp": wa},
         "clients": len(clients),
         "returnedClients": returned,
         "returnRate": round(returned / len(clients) * 100, 1) if clients else 0.0,

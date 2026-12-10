@@ -6,15 +6,16 @@ import { PRODUCT_CATEGORIES } from '../domain/catalog.js';
 
 export const STORAGE_KEY = 'oticaflow_state_v1';
 export const STATE_VERSION = 3;
-export const OWNED_KEYS = ['clients', 'alerts', 'dispatches', 'purchases', 'spa', 'checkins', 'referrals', 'offers', 'products'];
+export const OWNED_KEYS = ['clients', 'alerts', 'dispatches', 'purchases', 'spa', 'checkins', 'referrals', 'offers', 'products', 'orders'];
 
 export function defaultUserSettings(overrides = {}) {
   return {
-    automations: { repurchase: true, rx: true, checkin: true, spa: true, referral: true },
+    automations: { repurchase: true, rx: true, checkin: true, spa: true, referral: true, ready: true },
     brand: { name: 'ÓticaFlow', logo: '' },
     theme: 'azul',
     lang: 'pt',
     revenuePrevious: 0, sentPrevious: 0, returnPrevious: 0, monthlyLimit: 500,
+    lgpdCnpj: '', lgpdContact: '', lgpdAddress: '',
     chartRange: '8 semanas', notifReadSig: '',
     ...overrides
   };
@@ -29,11 +30,11 @@ function seedProductId(name) {
 export function seedClients() {
   const rows = [
     ['Mariana Costa', '(11) 98877-1234', 'São Paulo, SP', 'Lentes de contato', 'Acuvue Oasys 6 meses', -170, 47, 64, -163, 'whatsapp'],
-    ['Rafael Mendes', '(21) 99741-8820', 'Rio de Janeiro, RJ', 'Óculos de grau', 'Titânio + progressivas', -360, null, -2, -353, 'sms'],
+    ['Rafael Mendes', '(21) 99741-8820', 'Rio de Janeiro, RJ', 'Óculos de grau', 'Titânio + progressivas', -360, null, -2, -353, 'whatsapp'],
     ['Camila Ferreira', '(11) 98120-4477', 'São Paulo, SP', 'Lentes de contato', 'Biofinity 6 meses', -160, 52, 90, -153, 'whatsapp'],
     ['João Paulo Alves', '(11) 98765-0091', 'São Paulo, SP', 'Óculos de sol', 'Wayfarer polarizada', -45, null, 300, -38, 'whatsapp'],
     ['Beatriz Lima', '(31) 99188-2043', 'Belo Horizonte, MG', 'Lentes de contato', 'Acuvue Vita', -178, 40, 31, -171, 'whatsapp'],
-    ['Lucas Souza', '(11) 98444-1122', 'São Paulo, SP', 'Óculos de grau', 'Armação nórdica + anti-reflexo', -200, null, 12, -193, 'sms'],
+    ['Lucas Souza', '(11) 98444-1122', 'São Paulo, SP', 'Óculos de grau', 'Armação nórdica + anti-reflexo', -200, null, 12, -193, 'whatsapp'],
     ['Fernanda Rocha', '(41) 99633-7710', 'Curitiba, PR', 'Lentes de contato', 'Dailies Total 1', -25, 150, 200, -18, 'whatsapp'],
     ['Gustavo Martins', '(11) 99001-3388', 'São Paulo, SP', 'Óculos de grau', 'Metal leve + lentes digitais', -120, null, 45, -113, 'whatsapp']
   ];
@@ -62,11 +63,11 @@ function seedDispatches() {
   const perWeek = [3, 4, 3, 4, 5, 4, 5, 6];
   const recent = [
     ['Mariana Costa', 'Reposição de lentes', 'WhatsApp', 'Respondido', '09:42'],
-    ['Rafael Mendes', 'Check-in 7 dias', 'SMS', 'Alerta criado', '09:10'],
+    ['Rafael Mendes', 'Check-in 7 dias', 'WhatsApp', 'Alerta criado', '09:10'],
     ['Beatriz Lima', 'Renovação de receita', 'WhatsApp', 'Agendado', '08:36'],
     ['Camila Ferreira', 'Spa dos Óculos', 'WhatsApp', 'Clicou', 'Ontem, 17:20'],
     ['Gustavo Martins', 'Indicação + Google', 'WhatsApp', 'Respondido', 'Ontem, 15:04'],
-    ['Lucas Souza', 'Reposição de lentes', 'SMS', 'Entregue', 'Ontem, 11:15']
+    ['Lucas Souza', 'Reposição de lentes', 'WhatsApp', 'Entregue', 'Ontem, 11:15']
   ];
   const out = [];
   let n = 0;
@@ -79,7 +80,7 @@ function seedDispatches() {
         id: 'd' + (wi + 1) + '-' + (i + 1),
         clientId: SEED_CLIENT_IDS[name] || '', client: name,
         automation: r ? r[1] : DISPATCH_AUTOMATIONS[n % DISPATCH_AUTOMATIONS.length],
-        channel: r ? r[2] : (n % 3 === 0 ? 'SMS' : 'WhatsApp'),
+        channel: r ? r[2] : 'WhatsApp',
         when: r ? r[4] : fmt(iso(addDays(-daysAgo))),
         result: r ? r[3] : DISPATCH_RESULTS[n % DISPATCH_RESULTS.length],
         status: 'enviado', revenue: '—', amount: 0,
@@ -190,8 +191,8 @@ export function freshState() {
   const fresh = {
     version: STATE_VERSION,
     clients: seedClients(), alerts: seedAlerts(), dispatches: seedDispatches(), purchases: seedPurchases(),
-    spa: spaSeed(), checkins: checkinSeed(), referrals: referralSeed(),
-    integrations: { whatsapp: false, sms: false, google: false, payments: false },
+    spa: spaSeed(), checkins: checkinSeed(), referrals: referralSeed(), orders: [],
+    integrations: { whatsapp: false, google: false, payments: false },
     products: seedProducts(), offers: clone(OFFER_SEED), users: clone(USER_SEED),
     currentUserId: 'u1', onboarded: false, customTemplates: [],
     userSettings: { u1: defaultUserSettings() }

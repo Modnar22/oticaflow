@@ -17,10 +17,8 @@ export function renderReports() {
   const purchases = owned(state.purchases);
   const entries = revenueEntries();
   const ticket = entries.length ? rev / entries.length : 0;
-  const { wa, sms } = channelSplit();
-  const total = Math.max(1, wa + sms);
-  const waPct = wa + sms ? Math.round(wa / total * 100) : 0;
-  const smsPct = wa + sms ? 100 - waPct : 0;
+  const { wa, total } = channelSplit();
+  const waPct = total ? Math.round(wa / total * 100) : 0;
   const prev = Number(us().revenuePrevious) || 0;
 
   $('#reportRevenue').textContent = money(rev);
@@ -33,9 +31,8 @@ export function renderReports() {
 
   $('#donutTotal').textContent = String(sent);
   $('#donutWa').textContent = waPct + '%';
-  $('#donutSms').textContent = smsPct + '%';
   const donut = $('#channelDonut');
-  if (donut) donut.style.background = wa + sms ? `conic-gradient(#25d366 0 ${waPct}%, ${themeColor('--primary') || '#3b82f6'} ${waPct}% 100%)` : (themeColor('--line') || '#e7ecf3');
+  if (donut) donut.style.background = total ? `conic-gradient(#25d366 0 ${waPct}%, ${themeColor('--primary') || '#3b82f6'} ${waPct}% 100%)` : (themeColor('--line') || '#e7ecf3');
 }
 
 export function renderProducts() {

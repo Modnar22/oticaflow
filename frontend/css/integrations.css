@@ -31,7 +31,6 @@
 .integ-empty { font-size: 11.5px; color: var(--muted-2); }
 
 .integ-tone-wa { background: var(--green-soft); color: #059669; }
-.integ-tone-sms { background: var(--primary-soft); color: var(--primary); }
 .integ-tone-google { background: var(--amber-soft); color: #d97706; }
 .integ-tone-pay { background: var(--purple-soft); color: #7c3aed; }
 .integ-tone-hook { background: var(--cyan-soft); color: #0e7490; }

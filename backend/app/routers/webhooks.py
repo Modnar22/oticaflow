@@ -1,17 +1,13 @@
-"""Webhooks de entrada (públicos, autenticados por assinatura): WhatsApp, Twilio e pagamentos."""
+"""Webhooks de entrada (públicos, autenticados por assinatura): WhatsApp e pagamentos."""
 from __future__ import annotations
 
-import base64
-import hashlib
-import hmac
 import json
 import sqlite3
 import time
 from typing import Any
-from urllib.parse import parse_qsl
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import PlainTextResponse, Response
+from fastapi.responses import PlainTextResponse
 from starlette.concurrency import run_in_threadpool
 
 from .. import db, providers
@@ -88,48 +84,6 @@ async def whatsapp_receive(request: Request, conn: sqlite3.Connection = Depends(
     return {"ok": True, **processed}
 
 
-# ---------------------------------------------------------------- Twilio
-def twilio_signature(auth_token: str, url: str, params: list[tuple[str, str]]) -> str:
-    data = url + "".join(k + v for k, v in sorted(params))
-    return base64.b64encode(hmac.new(auth_token.encode(), data.encode("utf-8"), hashlib.sha1).digest()).decode()
-
-
-def _public_url(request: Request) -> str:
-    url = base_url(request) + request.url.path
-    if request.url.query:
-        url += "?" + request.url.query
-    return url
-
-
-@router.post("/twilio")
-async def twilio_receive(request: Request, conn: sqlite3.Connection = Depends(get_db)) -> Response:
-    raw = await request.body()
-    params = parse_qsl(raw.decode("utf-8", "replace"), keep_blank_values=True)
-    form = dict(params)
-    signature = request.headers.get("x-twilio-signature", "")
-    url = _public_url(request)
-    row = None
-    candidates = _integrations(conn, "twilio_sms", "accountSid", form.get("AccountSid", ""))
-    for cand in candidates:
-        token = integration_secrets(request, cand).get("authToken", "")
-        if token and signature and safe_eq(signature, twilio_signature(token, url, params)):
-            row = cand
-            break
-    if not row:
-        for cand in candidates:
-            db.log_event(conn, cand["shop_id"], "twilio_sms", cand["id"], "webhook", "error", "Assinatura X-Twilio-Signature inválida.")
-        raise HTTPException(401, "Assinatura inválida.")
-    shop_id = row["shop_id"]
-    status = form.get("MessageStatus") or form.get("SmsStatus")
-    if status and form.get("MessageSid") and status not in ("received",):
-        d = update_dispatch_status(conn, form["MessageSid"], status, [shop_id])
-        db.log_event(conn, shop_id, "twilio_sms", row["id"], "webhook", "error" if status in ("failed", "undelivered") else "ok",
-                     f"Status '{status}' do SMS {form['MessageSid'][:12]}…" + (" (disparo atualizado)." if d else "."))
-    elif form.get("Body") is not None and form.get("From"):
-        handle_inbound_reply(request, conn, shop_id, "twilio_sms", row["id"], form["From"], form["Body"])
-    return Response('<?xml version="1.0" encoding="UTF-8"?><Response></Response>', media_type="application/xml")
-
-
 # ---------------------------------------------------------------- pagamentos
 def record_payment(request: Request, conn: sqlite3.Connection, shop_id: str, provider: str, integration_id: str | None,
                    amount: float, payment_id: str, link: sqlite3.Row | None) -> dict | None:
@@ -174,18 +128,6 @@ def _link(conn: sqlite3.Connection, shop_id: str, link_id: str = "", provider_re
     return None
 
 
-def _stripe_verify(header: str, raw: bytes, secret: str, tolerance: int = 300) -> bool:
-    parts: dict[str, list[str]] = {}
-    for item in header.split(","):
-        k, _, v = item.strip().partition("=")
-        parts.setdefault(k, []).append(v)
-    ts = (parts.get("t") or [""])[0]
-    if not ts.isdigit() or abs(time.time() - int(ts)) > tolerance:
-        return False
-    expected = hmac_sha256_hex(secret, ts.encode() + b"." + raw)
-    return any(safe_eq(expected, v1) for v1 in parts.get("v1", []))
-
-
 @router.post("/payments/{provider}")
 async def payment_webhook(provider: str, request: Request, conn: sqlite3.Connection = Depends(get_db)) -> dict:
     raw = await request.body()
@@ -196,28 +138,6 @@ async def payment_webhook(provider: str, request: Request, conn: sqlite3.Connect
     if not isinstance(payload, dict):
         payload = {}
     demo = request.app.state.settings.demo_providers
-
-    if provider == "stripe":
-        header = request.headers.get("stripe-signature", "")
-        row = next((r for r in _integrations(conn, "stripe")
-                    if (s := integration_secrets(request, r).get("webhookSecret")) and _stripe_verify(header, raw, s)), None)
-        if not row:
-            raise HTTPException(401, "Assinatura Stripe inválida.")
-        etype = payload.get("type", "")
-        obj = (payload.get("data") or {}).get("object") or {}
-        meta = obj.get("metadata") or {}
-        if etype == "checkout.session.completed" and obj.get("payment_status") == "paid":
-            link = _link(conn, row["shop_id"], meta.get("linkId", ""), obj.get("payment_link") or "")
-            pid = str(obj.get("payment_intent") or obj.get("id"))
-            d = record_payment(request, conn, row["shop_id"], "stripe", row["id"], (obj.get("amount_total") or 0) / 100, pid, link)
-            return {"ok": True, "recorded": bool(d)}
-        if etype == "payment_intent.succeeded" and meta.get("linkId"):
-            link = _link(conn, row["shop_id"], meta["linkId"])
-            d = record_payment(request, conn, row["shop_id"], "stripe", row["id"],
-                               (obj.get("amount_received") or 0) / 100, str(obj.get("id")), link)
-            return {"ok": True, "recorded": bool(d)}
-        db.log_event(conn, row["shop_id"], "stripe", row["id"], "webhook", "ok", f"Evento Stripe '{etype}' ignorado.")
-        return {"ok": True, "recorded": False}
 
     if provider in ("mercadopago", "asaas"):
         iid = request.query_params.get("i", "")

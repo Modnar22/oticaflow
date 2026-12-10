@@ -12,11 +12,11 @@ def iso(n: int) -> str:
 def seed_state() -> dict:
     rows = [
         ["Mariana Costa", "(11) 98877-1234", "São Paulo, SP", "Lentes de contato", "Acuvue Oasys 6 meses", -170, 47, 64, -163, "whatsapp"],
-        ["Rafael Mendes", "(21) 99741-8820", "Rio de Janeiro, RJ", "Óculos de grau", "Titânio + progressivas", -360, None, -2, -353, "sms"],
+        ["Rafael Mendes", "(21) 99741-8820", "Rio de Janeiro, RJ", "Óculos de grau", "Titânio + progressivas", -360, None, -2, -353, "whatsapp"],
         ["Camila Ferreira", "(11) 98120-4477", "São Paulo, SP", "Lentes de contato", "Biofinity 6 meses", -160, 52, 90, -153, "whatsapp"],
         ["João Paulo Alves", "(11) 98765-0091", "São Paulo, SP", "Óculos de sol", "Wayfarer polarizada", -45, None, 300, -38, "whatsapp"],
         ["Beatriz Lima", "(31) 99188-2043", "Belo Horizonte, MG", "Lentes de contato", "Acuvue Vita", -178, 40, 31, -171, "whatsapp"],
-        ["Lucas Souza", "(11) 98444-1122", "São Paulo, SP", "Óculos de grau", "Armação nórdica + anti-reflexo", -200, None, 12, -193, "sms"],
+        ["Lucas Souza", "(11) 98444-1122", "São Paulo, SP", "Óculos de grau", "Armação nórdica + anti-reflexo", -200, None, 12, -193, "whatsapp"],
         ["Fernanda Rocha", "(41) 99633-7710", "Curitiba, PR", "Lentes de contato", "Dailies Total 1", -25, 150, 200, -18, "whatsapp"],
         ["Gustavo Martins", "(11) 99001-3388", "São Paulo, SP", "Óculos de grau", "Metal leve + lentes digitais", -120, None, 45, -113, "whatsapp"],
     ]
@@ -33,7 +33,7 @@ def seed_state() -> dict:
             amount = round(total / 5 / 10) * 10
             days_ago = (7 - wi) * 7 + i
             dispatches.append({"id": f"d{wi + 1}-{i + 1}", "client": names[(wi * 5 + i) % 8], "automation": autos[i],
-                               "channel": "SMS" if i % 3 == 0 else "WhatsApp", "when": "08 dez", "result": "Respondido",
+                               "channel": "WhatsApp", "when": "08 dez", "result": "Respondido",
                                "revenue": f"R$ {amount:,}".replace(",", "."), "amount": amount, "date": iso(-days_ago),
                                "ownerUserId": "u1"})
     dispatches.append({"id": "d-new", "client": "Mariana Costa", "automation": "Lembrete manual", "channel": "WhatsApp",
@@ -67,7 +67,7 @@ def seed_state() -> dict:
             {"id": "r3", "clientId": "c4", "friend": "Diego Alves", "date": iso(-6), "status": "Cupom enviado", "value": 0},
             {"id": "r4", "clientId": "c3", "friend": "Sofia Ferreira", "date": iso(-10), "status": "Resgatado", "value": 629},
         ],
-        "integrations": {"whatsapp": True, "sms": True, "google": False, "payments": False},
+        "integrations": {"whatsapp": True, "google": False, "payments": False},
         "sentBaseline": 302, "revenuePrevious": 15828, "sentPrevious": 305, "returnPrevious": 2, "monthlyLimit": 500,
         "products": [
             {"id": "p-lc-acuvue-oasys-6", "name": "Acuvue Oasys 6 meses", "category": "Lentes de contato", "reminders": "148",

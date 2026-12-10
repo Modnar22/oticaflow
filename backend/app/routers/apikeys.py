@@ -5,7 +5,7 @@ import sqlite3
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from .. import db
+from .. import audit, db
 from ..schemas import ApiKeyCreate
 from ..security import Ctx, get_db, manager_ctx, new_api_key, sha256_hex
 
@@ -30,6 +30,8 @@ def create_key(body: ApiKeyCreate, ctx: Ctx = Depends(manager_ctx), conn: sqlite
     conn.execute("INSERT INTO api_keys (id, shop_id, user_id, name, prefix, key_hash, scopes, created_at) VALUES (?,?,?,?,?,?,?,?)",
                  (kid, ctx.shop_id, ctx.user_id, body.name, key[:12], sha256_hex(key), db.dumps(scopes), db.now_iso()))
     db.log_event(conn, ctx.shop_id, "api", None, "config", "ok", f"Chave de API '{body.name}' criada ({key[:12]}…).")
+    audit.record(conn, ctx.shop_id, ctx.user_id, "create", "api_keys", kid,
+                 f'Chave de API "{body.name}" criada ({key[:12]}…, escopos: {", ".join(scopes)})')
     row = conn.execute("SELECT * FROM api_keys WHERE id = ?", (kid,)).fetchone()
     return {**_out(row), "key": key}
 
@@ -41,4 +43,5 @@ def delete_key(kid: str, ctx: Ctx = Depends(manager_ctx), conn: sqlite3.Connecti
         raise HTTPException(404, "Chave não encontrada.")
     conn.execute("DELETE FROM api_keys WHERE id = ?", (kid,))
     db.log_event(conn, ctx.shop_id, "api", None, "config", "ok", f"Chave de API '{row['name']}' revogada.")
+    audit.record(conn, ctx.shop_id, ctx.user_id, "delete", "api_keys", kid, f'Chave de API "{row["name"]}" revogada')
     return {"ok": True}

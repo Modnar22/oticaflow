@@ -49,18 +49,6 @@ PROVIDERS: list[dict] = [
         ],
     },
     {
-        "key": "twilio_sms", "name": "Twilio SMS", "category": "messaging", "channel": "sms",
-        "description": "Envio de SMS pela Twilio (número próprio ou Messaging Service).",
-        "docsUrl": "https://www.twilio.com/docs/sms/quickstart",
-        "fields": [
-            _f("accountSid", "Account SID", required=True, placeholder="AC...", pattern=r"^AC[0-9a-fA-F]{32}$"),
-            _f("authToken", "Auth Token", "secret", True, placeholder="32 caracteres"),
-            _f("fromNumber", "Número remetente (E.164)", placeholder="+5511999990000", pattern=r"^\+\d{8,15}$",
-               help="Informe o número OU o Messaging Service SID."),
-            _f("messagingServiceSid", "Messaging Service SID", placeholder="MG...", pattern=r"^MG[0-9a-fA-F]{32}$"),
-        ],
-    },
-    {
         "key": "google_business", "name": "Google Perfil da Empresa", "category": "reviews", "channel": "google",
         "description": "Link de avaliação no Google e (opcional) leitura das avaliações via OAuth.",
         "docsUrl": "https://developers.google.com/my-business",
@@ -79,16 +67,6 @@ PROVIDERS: list[dict] = [
         "fields": [
             _f("accessToken", "Access Token", "secret", True, placeholder="APP_USR-...", pattern=r"^(APP_USR|TEST)-"),
             _f("publicKey", "Public Key", placeholder="APP_USR-..."),
-        ],
-    },
-    {
-        "key": "stripe", "name": "Stripe", "category": "payments", "channel": "payments",
-        "description": "Payment Links da Stripe e confirmação por webhook assinado.",
-        "docsUrl": "https://docs.stripe.com/payment-links/api",
-        "fields": [
-            _f("secretKey", "Secret Key", "secret", True, placeholder="sk_live_... ou rk_live_...",
-               pattern=r"^(sk|rk)_(test|live)_"),
-            _f("webhookSecret", "Webhook Signing Secret", "secret", placeholder="whsec_...", pattern=r"^whsec_"),
         ],
     },
     {
@@ -114,8 +92,8 @@ PROVIDERS: list[dict] = [
     },
 ]
 PROVIDER_MAP = {p["key"]: p for p in PROVIDERS}
-CHANNEL_PROVIDERS = {"whatsapp": ["whatsapp"], "sms": ["twilio_sms"], "google": ["google_business"],
-                     "payments": ["mercadopago", "stripe", "asaas"]}
+CHANNEL_PROVIDERS = {"whatsapp": ["whatsapp"], "google": ["google_business"],
+                     "payments": ["mercadopago", "asaas"]}
 
 
 def public_providers() -> list[dict]:
@@ -182,8 +160,6 @@ def validate_payload(provider: str, config: dict, secrets: dict, old_config: dic
     for k, v in old_secrets.items():
         if k not in known:
             new_secrets[k] = v
-    if provider == "twilio_sms" and not (new_config.get("fromNumber") or new_config.get("messagingServiceSid")):
-        errors.append("Informe o número remetente ou o Messaging Service SID")
     if errors:
         raise ValueError("; ".join(errors))
     return new_config, new_secrets, generated
@@ -258,12 +234,6 @@ def run_test(provider: str, config: dict, secrets: dict, demo: bool) -> str:
                        headers={"Authorization": f"Bearer {secrets['accessToken']}"})
         d = _json(resp)
         return f"Número {d.get('display_phone_number', '?')} ({d.get('verified_name', 'sem nome verificado')}) acessível."
-    if provider == "twilio_sms":
-        sid = config["accountSid"]
-        resp = request("Twilio", "GET", f"https://api.twilio.com/2010-04-01/Accounts/{sid}.json",
-                       auth=(sid, secrets["authToken"]))
-        d = _json(resp)
-        return f"Conta Twilio '{d.get('friendly_name', sid)}' ({d.get('status', 'ativa')})."
     if provider == "google_business":
         if not re.match(r"^[A-Za-z0-9_-]{20,}$", config.get("placeId", "")):
             raise ProviderError("Place ID com formato inválido.")
@@ -278,11 +248,6 @@ def run_test(provider: str, config: dict, secrets: dict, demo: bool) -> str:
                        headers={"Authorization": f"Bearer {secrets['accessToken']}"})
         d = _json(resp)
         return f"Conta Mercado Pago {d.get('nickname', '')} ({d.get('site_id', 'MLB')}) acessível.".replace("  ", " ")
-    if provider == "stripe":
-        resp = request("Stripe", "GET", "https://api.stripe.com/v1/balance", auth=(secrets["secretKey"], ""))
-        d = _json(resp)
-        mode = "produção" if d.get("livemode") else "teste"
-        return f"Saldo da Stripe consultado com sucesso (modo {mode})."
     if provider == "asaas":
         base = ASAAS_URLS.get(config.get("environment", "sandbox"), ASAAS_URLS["sandbox"])
         resp = request("Asaas", "GET", f"{base}/v3/myAccount", headers={"access_token": secrets["apiKey"]})
@@ -334,22 +299,6 @@ def send_whatsapp(config: dict, secrets: dict, to: str, body: str, template_name
     return str(msgs[0].get("id") or "")
 
 
-def send_sms(config: dict, secrets: dict, to: str, body: str, demo: bool, status_callback: str | None = None) -> str:
-    if demo:
-        return "demo-SM" + uuid.uuid4().hex[:30]
-    sid = config["accountSid"]
-    data = {"To": "+" + phone_digits(to), "Body": body}
-    if config.get("messagingServiceSid"):
-        data["MessagingServiceSid"] = config["messagingServiceSid"]
-    else:
-        data["From"] = config["fromNumber"]
-    if status_callback:
-        data["StatusCallback"] = status_callback
-    resp = request("Twilio", "POST", f"https://api.twilio.com/2010-04-01/Accounts/{sid}/Messages.json",
-                   data=data, auth=(sid, secrets["authToken"]))
-    return str(_json(resp).get("sid") or "")
-
-
 # ---------------------------------------------------------------- pagamentos
 def create_payment_link(provider: str, config: dict, secrets: dict, amount: float, description: str,
                         link_id: str, notify_url: str | None) -> tuple[str, str]:
@@ -364,14 +313,6 @@ def create_payment_link(provider: str, config: dict, secrets: dict, amount: floa
         d = _json(request("Mercado Pago", "POST", "https://api.mercadopago.com/checkout/preferences", json=payload,
                           headers={"Authorization": f"Bearer {secrets['accessToken']}"}))
         return str(d.get("init_point") or d.get("sandbox_init_point") or ""), str(d.get("id") or "")
-    if provider == "stripe":
-        auth = (secrets["secretKey"], "")
-        price = _json(request("Stripe", "POST", "https://api.stripe.com/v1/prices", auth=auth, data={
-            "currency": "brl", "unit_amount": str(int(round(amount * 100))), "product_data[name]": description[:250]}))
-        d = _json(request("Stripe", "POST", "https://api.stripe.com/v1/payment_links", auth=auth, data={
-            "line_items[0][price]": price.get("id", ""), "line_items[0][quantity]": "1",
-            "metadata[linkId]": link_id, "payment_intent_data[metadata][linkId]": link_id}))
-        return str(d.get("url") or ""), str(d.get("id") or "")
     if provider == "asaas":
         base = ASAAS_URLS.get(config.get("environment", "sandbox"), ASAAS_URLS["sandbox"])
         d = _json(request("Asaas", "POST", f"{base}/v3/paymentLinks", headers={"access_token": secrets["apiKey"]}, json={

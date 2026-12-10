@@ -40,8 +40,7 @@ export function returnStats() {
 export function channelSplit() {
   const list = messageDispatches();
   const wa = list.filter((d) => d.channel === 'WhatsApp').length;
-  const sms = list.filter((d) => d.channel === 'SMS').length;
-  return { wa, sms, total: list.length };
+  return { wa, total: list.length };
 }
 export function automationResult(a) {
   const list = messageDispatches().filter((d) => String(d.automation || '').includes(AUTOMATION_KEYWORDS[a.id] || a.title));

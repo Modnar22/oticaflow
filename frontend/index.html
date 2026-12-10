@@ -60,6 +60,7 @@
   <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5Z"/></symbol>
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></symbol>
   <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></symbol>
+  <symbol id="i-cart" viewBox="0 0 24 24"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12.4a2 2 0 0 0 2 1.6h8.6a2 2 0 0 0 2-1.6L22 7H6"/></symbol>
   <symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 9 5-5 5 5M12 4v12"/></symbol>
 </svg>
 
@@ -79,6 +80,7 @@
     <nav class="side-nav">
       <button class="nav-item active" data-view="dashboard"><svg class="icon"><use href="#i-grid"></use></svg><span>Visão geral</span></button>
       <button class="nav-item" data-view="clients"><svg class="icon"><use href="#i-users"></use></svg><span>Clientes</span><em class="nav-count" id="navClientsCount">0</em></button>
+      <button class="nav-item" data-view="orders"><svg class="icon"><use href="#i-cart"></use></svg><span>Vendas</span><em class="nav-count" id="navOrdersCount" hidden>0</em></button>
       <button class="nav-item" data-view="inventory"><svg class="icon"><use href="#i-box"></use></svg><span>Inventário</span><em class="nav-count" id="navProductsCount">0</em></button>
       <button class="nav-item" data-view="spa"><svg class="icon"><use href="#i-sparkles"></use></svg><span>Spa dos Óculos</span></button>
       <button class="nav-item" data-view="referrals"><svg class="icon"><use href="#i-gift"></use></svg><span>Indicações</span></button>
@@ -151,7 +153,7 @@
           <div class="hero-copy">
             <span class="hero-tag"><svg class="icon"><use href="#i-zap"></use></svg> RECEITA RECORRENTE</span>
             <h2>Nunca mais perca um cliente por esquecimento.</h2>
-            <p>O ÓticaFlow avisa na hora certa, agenda o retorno e traz o cliente de volta — no WhatsApp ou por SMS.</p>
+            <p>O ÓticaFlow avisa na hora certa, agenda o retorno e traz o cliente de volta — no WhatsApp.</p>
             <div class="hero-actions">
               <button class="btn btn-white" data-goto="automations">Explorar automações <svg class="icon"><use href="#i-arrow-up-right"></use></svg></button>
               <button class="btn btn-hero-ghost" data-goto="clients">Ver clientes</button>
@@ -248,7 +250,7 @@
       <section class="view" id="view-clients">
         <div class="page-head">
           <div><span class="eyebrow">BASE DE CLIENTES</span><h1>Clientes</h1><p>Cadastre compras, receitas e acompanhe cada relacionamento.</p></div>
-          <div class="head-actions"><button class="btn btn-ghost" id="exportClients"><svg class="icon"><use href="#i-download"></use></svg> Exportar CSV</button><button class="btn btn-primary" data-action="new-client"><svg class="icon"><use href="#i-plus"></use></svg> Novo cliente</button></div>
+          <div class="head-actions"><button class="btn btn-ghost" id="importClients"><svg class="icon"><use href="#i-upload"></use></svg> Importar clientes</button><button class="btn btn-ghost" id="exportClients"><svg class="icon"><use href="#i-download"></use></svg> Exportar CSV</button><button class="btn btn-primary" data-action="new-client"><svg class="icon"><use href="#i-plus"></use></svg> Novo cliente</button></div>
         </div>
         <div class="mini-stats">
           <div class="card mini-stat"><span>Total de clientes</span><strong id="statTotal">0</strong><small>base ativa</small></div>
@@ -271,6 +273,33 @@
             </table>
           </div>
           <div class="table-foot"><span id="tableCount">—</span><span>Clique em um cliente para ver o histórico completo</span></div>
+        </div>
+      </section>
+
+      <!-- ======== VIEW: ORDERS ======== -->
+      <section class="view" id="view-orders">
+        <div class="page-head">
+          <div><span class="eyebrow">BALCÃO</span><h1>Vendas e ordens de serviço</h1><p>Venda, pagamento e acompanhamento do pedido até a entrega, num fluxo só.</p></div>
+          <div class="head-actions"><button class="btn btn-ghost" id="exportOrders"><svg class="icon"><use href="#i-download"></use></svg> Exportar CSV</button><button class="btn btn-primary" id="newOrder"><svg class="icon"><use href="#i-plus"></use></svg> Nova venda</button></div>
+        </div>
+        <div class="mini-stats">
+          <div class="card mini-stat"><span>Vendas no mês</span><strong id="ordMonthTotal">R$ 0</strong><small id="ordMonthCount">0 vendas</small></div>
+          <div class="card mini-stat"><span>Em produção</span><strong id="ordInProgress">0</strong><small>laboratório e montagem</small></div>
+          <div class="card mini-stat"><span>Prontos para retirada</span><strong id="ordReady">0</strong><small>avisar o cliente</small></div>
+          <div class="card mini-stat"><span>A receber</span><strong id="ordBalance">R$ 0</strong><small>saldo das vendas abertas</small></div>
+        </div>
+        <div class="status-tabs" id="orderTabs" role="tablist" aria-label="Filtrar por etapa"></div>
+        <div class="card table-card">
+          <div class="table-toolbar">
+            <label class="searchbox in-table"><svg class="icon"><use href="#i-search"></use></svg><input type="search" id="orderSearch" placeholder="Buscar por cliente ou nº da OS..." aria-label="Buscar vendas" /></label>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead><tr><th>OS</th><th>Cliente</th><th>Data</th><th>Previsão</th><th>Total</th><th>Saldo</th><th>Etapa</th><th></th></tr></thead>
+              <tbody id="ordersBody"></tbody>
+            </table>
+          </div>
+          <div class="table-foot"><span id="orderCount">—</span><span>Clique em uma venda para avançar a etapa, receber ou imprimir a OS</span></div>
         </div>
       </section>
 
@@ -335,8 +364,8 @@
             </div>
             <label class="field"><span>Template</span><select id="simTemplate"></select></label>
             <label class="field"><span>Cliente</span><select id="simClient"></select></label>
-            <div class="field"><span>Canal</span><div class="channel-toggle" id="simChannel"><button class="active" data-channel="whatsapp"><svg class="icon"><use href="#i-message"></use></svg> WhatsApp</button><button data-channel="sms"><svg class="icon"><use href="#i-phone"></use></svg> SMS</button></div></div>
-            <div class="sim-note"><svg class="icon"><use href="#i-info"></use></svg><p>No Brasil, WhatsApp. Nos EUA, SMS com link curto. Se o canal escolhido não estiver conectado, o envio usa o outro canal conectado.</p></div>
+            <div class="field"><span>Canal</span><div class="channel-toggle" id="simChannel"><button class="active" data-channel="whatsapp"><svg class="icon"><use href="#i-message"></use></svg> WhatsApp</button></div></div>
+            <div class="sim-note"><svg class="icon"><use href="#i-info"></use></svg><p>Envios pelo WhatsApp com o canal conectado da loja.</p></div>
             <div class="sim-status" id="simChannelNote" aria-live="polite"></div>
             <div class="send-actions sim-actions"><button type="button" class="btn btn-wa-ghost" id="simWa"><svg class="icon"><use href="#i-whatsapp"></use></svg> Abrir no WhatsApp</button><button class="btn btn-primary" id="sendTest"><svg class="icon"><use href="#i-send"></use></svg> Enviar teste e registrar</button></div>
             <small class="sim-wa-hint" id="simWaHint"></small>
@@ -452,7 +481,7 @@
           </div>
           <div class="card">
             <div class="card-head"><div><h3>Canais de disparo</h3><p>Onde o cliente mais responde</p></div></div>
-            <div class="donut-wrap"><div class="donut" id="channelDonut"><div class="donut-hole"><strong id="donutTotal">0</strong><span>disparos</span></div></div><div class="donut-legend"><div><span class="dot wa"></span> WhatsApp <b id="donutWa">0%</b></div><div><span class="dot sms"></span> SMS <b id="donutSms">0%</b></div></div></div>
+            <div class="donut-wrap"><div class="donut" id="channelDonut"><div class="donut-hole"><strong id="donutTotal">0</strong><span>disparos</span></div></div><div class="donut-legend"><div><span class="dot wa"></span> WhatsApp <b id="donutWa">0%</b></div></div></div>
           </div>
         </div>
         <div class="card table-card">
@@ -511,6 +540,33 @@
             <p class="limit-info" id="limitInfo" aria-live="polite"></p>
             <div class="modal-foot"><button type="button" class="btn btn-primary" id="saveMetricsBtn"><svg class="icon"><use href="#i-check"></use></svg> Salvar parâmetros</button></div>
           </div>
+          <div class="card settings-card" id="privacyCard">
+            <div class="card-head"><div><h3>Privacidade e LGPD</h3><p>Dados da ótica como controladora e política de privacidade para os clientes</p></div></div>
+            <div class="form-grid">
+              <label class="field"><span>CNPJ da ótica</span><input id="lgpdCnpj" maxlength="20" placeholder="00.000.000/0001-00" /></label>
+              <label class="field"><span>Contato do encarregado (DPO)</span><input id="lgpdContact" maxlength="200" placeholder="Nome e e-mail ou telefone" /></label>
+            </div>
+            <label class="field"><span>Endereço da ótica</span><input id="lgpdAddress" maxlength="300" placeholder="Rua, número, bairro, cidade/UF" /></label>
+            <ul class="privacy-list">
+              <li><svg class="icon"><use href="#i-check-circle"></use></svg> Consentimento para mensagens registrado por cliente (com data e origem)</li>
+              <li><svg class="icon"><use href="#i-check-circle"></use></svg> Cliente que responde <strong>SAIR</strong> no WhatsApp deixa de receber marketing</li>
+              <li><svg class="icon"><use href="#i-check-circle"></use></svg> CPF e dados da receita ficam protegidos no registro de atividades</li>
+              <li><svg class="icon"><use href="#i-check-circle"></use></svg> Exportação dos dados do cliente a pedido do titular (ficha do cliente)</li>
+            </ul>
+            <div class="modal-foot"><button type="button" class="btn btn-ghost" id="privacyPolicyBtn"><svg class="icon"><use href="#i-eye"></use></svg> Ver política de privacidade</button><button type="button" class="btn btn-primary" id="saveLgpdBtn"><svg class="icon"><use href="#i-check"></use></svg> Salvar dados</button></div>
+          </div>
+          <div class="card settings-card settings-card-wide" id="auditCard">
+            <div class="card-head"><div><h3>Registro de atividades</h3><p>Quem fez o quê e quando: cadastros, vendas, mensagens, acessos e exportações</p></div></div>
+            <div class="audit-toolbar">
+              <label class="searchbox in-table"><svg class="icon"><use href="#i-search"></use></svg><input type="search" id="auditSearch" placeholder="Buscar por cliente, usuário ou descrição..." aria-label="Buscar no registro" /></label>
+              <select id="auditEntity" aria-label="Filtrar por área"><option value="">Todas as áreas</option><option value="clients">Clientes</option><option value="orders">Vendas</option><option value="products">Produtos</option><option value="dispatches">Mensagens</option><option value="auth">Acessos</option><option value="users">Usuários</option><option value="settings">Configurações</option><option value="integrations">Integrações</option></select>
+              <select id="auditAction" aria-label="Filtrar por ação"><option value="">Todas as ações</option><option value="create">Criou</option><option value="update">Alterou</option><option value="delete">Excluiu</option><option value="login">Entrou</option><option value="login_failed">Senha errada</option><option value="export">Exportou</option><option value="logout">Saiu</option></select>
+              <button type="button" class="btn btn-ghost btn-sm" id="auditExport"><svg class="icon"><use href="#i-download"></use></svg> CSV</button>
+            </div>
+            <div class="audit-list" id="auditList"></div>
+            <div class="audit-foot"><span id="auditCount"></span><button type="button" class="link-btn" id="auditMore" hidden>Carregar mais</button></div>
+            <p class="limit-info" id="auditNote"></p>
+          </div>
         </div>
       </section>
 
@@ -520,33 +576,133 @@
 
 <!-- ======================= MODALS ======================= -->
 <div class="modal-backdrop" id="modalBackdrop">
+  <div class="modal modal-wide" id="orderModal" role="dialog" aria-modal="true" aria-labelledby="orderModalTitle">
+    <div class="modal-head"><div><span class="eyebrow">VENDA + ORDEM DE SERVIÇO</span><h2 id="orderModalTitle">Nova venda</h2><p>Itens, pagamento e etapas do pedido num lugar só.</p></div><button class="icon-btn" data-close-modal aria-label="Fechar janela"><svg class="icon"><use href="#i-x"></use></svg></button></div>
+    <form id="orderForm" class="modal-body" novalidate>
+      <div class="form-grid">
+        <label class="field"><span>Cliente *</span><select name="clientId" id="orderClient" required></select><small class="field-hint">Cliente novo? Cadastre primeiro em Clientes.</small></label>
+        <label class="field"><span>Data da venda</span><input type="date" name="date" required /></label>
+        <label class="field"><span>Previsão de entrega</span><input type="date" name="expectedDate" /></label>
+        <label class="field"><span>Laboratório</span><input name="lab" maxlength="120" placeholder="Ex.: Lab Visão" /></label>
+        <label class="field"><span>Origem da venda</span><select name="source"><option value="other">Balcão / espontânea</option><option value="repurchase">Reposição de lentes</option><option value="rx">Renovação de receita</option><option value="spa">Spa dos Óculos</option><option value="referral">Indicação</option></select><small class="field-hint">Mostra nos relatórios quanto as automações trouxeram.</small></label>
+      </div>
+      <h3 class="form-section-title">Itens</h3>
+      <div class="order-items" id="orderItems"></div>
+      <div class="order-item-add">
+        <button type="button" class="btn btn-ghost btn-sm" data-add-item="armacao"><svg class="icon"><use href="#i-plus"></use></svg> Armação</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-add-item="lente"><svg class="icon"><use href="#i-plus"></use></svg> Lente</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-add-item="tratamento"><svg class="icon"><use href="#i-plus"></use></svg> Tratamento</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-add-item="servico"><svg class="icon"><use href="#i-plus"></use></svg> Serviço</button>
+      </div>
+      <h3 class="form-section-title">Pagamento</h3>
+      <div class="form-grid">
+        <label class="field"><span>Desconto (R$)</span><input type="number" name="discount" min="0" step="0.01" value="0" /></label>
+        <label class="field"><span>Entrada / valor pago agora (R$)</span><input type="number" name="paidNow" min="0" step="0.01" value="0" /></label>
+        <label class="field"><span>Forma de pagamento</span><select name="method" id="orderMethod"></select></label>
+        <label class="field"><span>Parcelas</span><input type="number" name="installments" min="1" max="24" value="1" /></label>
+      </div>
+      <div class="order-totals" id="orderTotals"></div>
+      <label class="field"><span>Observações (receita, medidas, pedido ao laboratório)</span><textarea name="notes" rows="3" maxlength="2000" placeholder="Ex.: DNP 31/32, altura 18 mm, antirreflexo azul"></textarea><small class="field-hint">Dado de saúde (LGPD): registre só o necessário para o pedido.</small></label>
+      <div class="modal-foot"><button type="button" class="btn btn-ghost" data-close-modal>Cancelar</button><button type="submit" class="btn btn-primary" id="orderSubmit"><svg class="icon"><use href="#i-check"></use></svg> Registrar venda</button></div>
+    </form>
+  </div>
+
+  <div class="modal modal-wide" id="orderDetailModal" role="dialog" aria-modal="true" aria-labelledby="orderDetailTitle">
+    <div class="modal-head"><div><span class="eyebrow">ORDEM DE SERVIÇO</span><h2 id="orderDetailTitle">OS</h2><p id="orderDetailSub">—</p></div><button class="icon-btn" data-close-modal aria-label="Fechar janela"><svg class="icon"><use href="#i-x"></use></svg></button></div>
+    <div class="modal-body">
+      <div class="order-steps" id="orderSteps"></div>
+      <div class="order-detail-grid">
+        <div><h3 class="section-title">Itens</h3><div id="orderDetailItems"></div><div class="order-totals" id="orderDetailTotals"></div></div>
+        <div><h3 class="section-title">Pagamentos</h3><div id="orderDetailPayments"></div>
+          <form class="order-pay" id="orderPayForm" novalidate>
+            <input type="number" name="amount" min="0.01" step="0.01" placeholder="Valor (R$)" aria-label="Valor recebido" />
+            <select name="method" id="orderPayMethod" aria-label="Forma de pagamento"></select>
+            <button type="submit" class="btn btn-ghost btn-sm"><svg class="icon"><use href="#i-plus"></use></svg> Receber</button>
+          </form>
+          <h3 class="section-title">Histórico</h3><div class="timeline" id="orderDetailHistory"></div>
+        </div>
+      </div>
+      <p class="order-notes" id="orderDetailNotes" hidden></p>
+      <div class="modal-foot modal-foot-split">
+        <div><button type="button" class="btn btn-ghost danger" id="orderCancel"><svg class="icon"><use href="#i-x"></use></svg> Cancelar venda</button><button type="button" class="btn btn-ghost" id="orderPrint"><svg class="icon"><use href="#i-download"></use></svg> Imprimir OS</button><button type="button" class="btn btn-wa-ghost" id="orderNotify"><svg class="icon"><use href="#i-whatsapp"></use></svg> Avisar cliente</button></div>
+        <div><button type="button" class="btn btn-primary" id="orderAdvance"><svg class="icon"><use href="#i-chevron-right"></use></svg> Avançar etapa</button></div>
+      </div>
+    </div>
+  </div>
+
   <div class="modal" id="clientModal" role="dialog" aria-modal="true" aria-labelledby="clientModalTitle">
     <div class="modal-head"><div><span class="eyebrow">CADASTRO</span><h2 id="clientModalTitle">Novo cliente</h2><p>O sistema calcula os lembretes automaticamente.</p></div><button class="icon-btn" data-close-modal aria-label="Fechar janela"><svg class="icon"><use href="#i-x"></use></svg></button></div>
     <form id="clientForm" class="modal-body">
+      <h3 class="form-section-title">Dados pessoais</h3>
       <div class="form-grid">
         <label class="field"><span>Nome completo *</span><input name="name" required maxlength="120" placeholder="Ex.: Mariana Costa" autocomplete="name" /></label>
         <label class="field"><span>Telefone com DDD *</span><input name="phone" required inputmode="numeric" placeholder="11988771234" autocomplete="tel" /><small class="field-hint">Somente números: DDD + número, até 11 dígitos.</small></label>
-        <label class="field"><span>Cidade / UF</span><input name="city" placeholder="São Paulo, SP" /></label>
-        <label class="field"><span>Canal preferido</span><select name="channel"><option value="whatsapp">WhatsApp</option><option value="sms">SMS</option></select></label>
+        <label class="field"><span>CPF</span><input name="cpf" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" autocomplete="off" /><small class="field-hint" id="cpfHint">Necessário para emitir nota fiscal no nome do cliente.</small></label>
+        <label class="field"><span>Data de nascimento</span><input type="date" name="birthDate" autocomplete="bday" /></label>
+        <label class="field"><span>E-mail</span><input type="email" name="email" maxlength="254" placeholder="cliente@email.com" autocomplete="email" /></label>
+        <label class="field"><span>Canal preferido</span><select name="channel"><option value="whatsapp">WhatsApp</option></select></label>
+      </div>
+      <h3 class="form-section-title">Endereço</h3>
+      <div class="form-grid">
+        <label class="field"><span>CEP</span><input name="cep" inputmode="numeric" maxlength="9" placeholder="00000-000" autocomplete="postal-code" /><small class="field-hint" id="cepHint">Digite o CEP para preencher o endereço automaticamente.</small></label>
+        <label class="field"><span>Rua / avenida</span><input name="street" maxlength="200" autocomplete="address-line1" /></label>
+        <label class="field"><span>Número</span><input name="number" maxlength="20" /></label>
+        <label class="field"><span>Complemento</span><input name="complement" maxlength="120" placeholder="Apto, bloco, sala..." /></label>
+        <label class="field"><span>Bairro</span><input name="district" maxlength="120" /></label>
+        <label class="field"><span>Cidade</span><input name="city" placeholder="São Paulo" autocomplete="address-level2" /></label>
+        <label class="field"><span>UF</span><select name="uf"><option value="">—</option><option>AC</option><option>AL</option><option>AP</option><option>AM</option><option>BA</option><option>CE</option><option>DF</option><option>ES</option><option>GO</option><option>MA</option><option>MT</option><option>MS</option><option>MG</option><option>PA</option><option>PB</option><option>PR</option><option>PE</option><option>PI</option><option>RJ</option><option>RN</option><option>RS</option><option>RO</option><option>RR</option><option>SC</option><option>SP</option><option>SE</option><option>TO</option></select></label>
+      </div>
+      <h3 class="form-section-title">Última compra <small>(opcional — a venda preenche sozinha)</small></h3>
+      <div class="form-grid">
         <label class="field"><span>Tipo de compra</span><select name="type"><option value="Lentes de contato">Lentes de contato</option><option value="Óculos de grau">Óculos de grau</option><option value="Óculos de sol">Óculos de sol</option></select></label>
-        <label class="field"><span>Produto (do Inventário) *</span><select name="productId" id="clientProductSelect" required></select></label>
-        <label class="field"><span>Data da compra</span><input type="date" name="purchaseDate" required /></label>
-        <label class="field"><span>Validade da receita</span><input type="date" name="rxExpiry" required /></label>
+        <label class="field"><span>Produto (do Inventário)</span><select name="productId" id="clientProductSelect"></select></label>
+        <label class="field"><span>Data da compra</span><input type="date" name="purchaseDate" /></label>
+        <label class="field"><span>Validade da receita</span><input type="date" name="rxExpiry" /></label>
         <label class="field"><span>Fim do ciclo das lentes</span><input type="date" name="lensEnd" placeholder="Só para lentes de contato" /><small class="field-hint" id="lensEndHint" hidden></small></label>
         <label class="field"><span>Entrega / retirada</span><input type="date" name="deliveryDate" /></label>
+      </div>
+      <h3 class="form-section-title">Privacidade (LGPD)</h3>
+      <div class="consent-box">
+        <p>O cliente autoriza receber lembretes e ofertas da ótica pelo WhatsApp?</p>
+        <div class="consent-options" role="radiogroup" aria-label="Autorização para mensagens">
+          <label><input type="radio" name="consent" value="granted" /> Sim, autoriza</label>
+          <label><input type="radio" name="consent" value="denied" /> Não autoriza</label>
+          <label><input type="radio" name="consent" value="" checked /> Não perguntado</label>
+        </div>
+        <small class="field-hint" id="consentInfo">Quem não autoriza continua recebendo só avisos de serviço (ex.: óculos prontos). O cliente pode responder SAIR a qualquer momento.</small>
       </div>
       <div class="form-preview"><svg class="icon"><use href="#i-zap"></use></svg><p>Com essas datas, o primeiro lembrete será disparado <strong>30 dias antes</strong> do vencimento, e o check-in <strong>7 dias após</strong> a entrega.</p></div>
       <div class="modal-foot"><button type="button" class="btn btn-ghost" data-close-modal>Cancelar</button><button type="submit" class="btn btn-primary" id="clientSubmit"><svg class="icon"><use href="#i-check"></use></svg> Cadastrar cliente</button></div>
     </form>
   </div>
 
+  <div class="modal modal-wide" id="importModal" role="dialog" aria-modal="true" aria-labelledby="importModalTitle">
+    <div class="modal-head"><div><span class="eyebrow">IMPORTAÇÃO</span><h2 id="importModalTitle">Importar clientes</h2><p>Traga a base antiga da ótica de uma planilha, sem cadastrar um por um.</p></div><button class="icon-btn" data-close-modal aria-label="Fechar janela"><svg class="icon"><use href="#i-x"></use></svg></button></div>
+    <div class="modal-body">
+      <ol class="import-steps">
+        <li><strong>Baixe o modelo</strong> (ou use a sua planilha): a primeira linha deve ter os nomes das colunas.<button type="button" class="btn btn-ghost btn-sm" id="importTemplate"><svg class="icon"><use href="#i-download"></use></svg> Baixar modelo CSV</button></li>
+        <li><strong>No Excel ou Google Planilhas</strong>, salve como CSV (separado por ponto e vírgula ou vírgula).</li>
+        <li><strong>Escolha o arquivo</strong> abaixo, confira a prévia e confirme.</li>
+      </ol>
+      <label class="import-drop" id="importDrop">
+        <input type="file" id="importFile" accept=".csv,.txt,text/csv" />
+        <svg class="icon"><use href="#i-upload"></use></svg>
+        <strong id="importFileName">Clique para escolher ou arraste o arquivo CSV aqui</strong>
+        <small>Colunas aceitas: Nome*, Telefone*, Cidade, E-mail, Tipo, Produto, Data da compra, Validade da receita, Fim do ciclo das lentes, Entrega, Observações. Datas no formato DD/MM/AAAA.</small>
+      </label>
+      <div id="importPreview" class="import-preview" hidden></div>
+      <div class="modal-foot"><button type="button" class="btn btn-ghost" data-close-modal>Cancelar</button><button type="button" class="btn btn-primary" id="importConfirm" disabled><svg class="icon"><use href="#i-check"></use></svg> Importar clientes</button></div>
+    </div>
+  </div>
+
   <div class="modal" id="detailModal" role="dialog" aria-modal="true" aria-labelledby="detailName">
     <div class="modal-head"><div><span class="eyebrow">HISTÓRICO DO CLIENTE</span><h2 id="detailName">Cliente</h2><p id="detailSub">—</p></div><button class="icon-btn" data-close-modal aria-label="Fechar janela"><svg class="icon"><use href="#i-x"></use></svg></button></div>
     <div class="modal-body">
       <div class="detail-grid" id="detailGrid"></div>
+      <div class="detail-orders" id="detailOrders"></div>
       <h3 class="section-title">Linha do tempo</h3>
       <div class="timeline detail-timeline" id="detailTimeline"></div>
-      <div class="modal-foot modal-foot-split"><div><button class="btn btn-ghost danger" id="detailDelete"><svg class="icon"><use href="#i-trash"></use></svg> Excluir</button><button class="btn btn-ghost" id="detailEdit"><svg class="icon"><use href="#i-edit"></use></svg> Editar cadastro</button><button type="button" class="btn btn-ghost" id="detailReturn"><svg class="icon"><use href="#i-check-circle"></use></svg> Marcar retorno</button><button type="button" class="btn btn-ghost" id="detailPurchase"><svg class="icon"><use href="#i-trending"></use></svg> Registrar compra</button></div><div class="detail-send"><div class="send-actions"><button type="button" class="btn btn-wa-ghost" id="detailWa"><svg class="icon"><use href="#i-whatsapp"></use></svg> Abrir no WhatsApp</button><button type="button" class="btn btn-primary" id="detailSend"><svg class="icon"><use href="#i-send"></use></svg> Enviar lembrete agora</button></div><small id="detailChannelNote" aria-live="polite"></small></div></div>
+      <div class="modal-foot modal-foot-split"><div><button class="btn btn-ghost danger" id="detailDelete"><svg class="icon"><use href="#i-trash"></use></svg> Excluir</button><button class="btn btn-ghost" id="detailEdit"><svg class="icon"><use href="#i-edit"></use></svg> Editar cadastro</button><button type="button" class="btn btn-ghost" id="detailReturn"><svg class="icon"><use href="#i-check-circle"></use></svg> Marcar retorno</button><button type="button" class="btn btn-ghost" id="detailPurchase"><svg class="icon"><use href="#i-trending"></use></svg> Registrar compra</button><button type="button" class="btn btn-ghost" id="detailNewOrder"><svg class="icon"><use href="#i-cart"></use></svg> Nova venda</button><button type="button" class="btn btn-ghost" id="detailExport" title="Direito de acesso do titular (LGPD)"><svg class="icon"><use href="#i-download"></use></svg> Exportar dados (LGPD)</button></div><div class="detail-send"><div class="send-actions"><button type="button" class="btn btn-wa-ghost" id="detailWa"><svg class="icon"><use href="#i-whatsapp"></use></svg> Abrir no WhatsApp</button><button type="button" class="btn btn-primary" id="detailSend"><svg class="icon"><use href="#i-send"></use></svg> Enviar lembrete agora</button></div><small id="detailChannelNote" aria-live="polite"></small></div></div>
     </div>
   </div>
 
@@ -768,7 +924,7 @@
       <h2>Clientes voltando para a sua ótica, no piloto automático.</h2>
       <ul>
         <li><svg class="icon"><use href="#i-refresh"></use></svg> Reposição de lentes e renovação de receita</li>
-        <li><svg class="icon"><use href="#i-message"></use></svg> WhatsApp e SMS com o canal que o cliente prefere</li>
+        <li><svg class="icon"><use href="#i-message"></use></svg> WhatsApp com o canal que o cliente prefere</li>
         <li><svg class="icon"><use href="#i-sparkles"></use></svg> Spa dos Óculos, check-ins e indicações</li>
       </ul>
     </div>

@@ -2,7 +2,7 @@ import { $, $$ } from '../core/dom.js';
 import { isMobileLayout, openMobileSidebar } from './sidebar.js';
 import { closeModal } from './modal.js';
 
-const VIEW_LABELS = { dashboard: 'Visão geral', clients: 'Clientes', inventory: 'Inventário', automations: 'Automações', alerts: 'Alertas de atendimento', spa: 'Spa dos Óculos', referrals: 'Indicações', reports: 'Relatórios', settings: 'Configurações', integrations: 'Integrações' };
+const VIEW_LABELS = { dashboard: 'Visão geral', clients: 'Clientes', orders: 'Vendas', inventory: 'Inventário', automations: 'Automações', alerts: 'Alertas de atendimento', spa: 'Spa dos Óculos', referrals: 'Indicações', reports: 'Relatórios', settings: 'Configurações', integrations: 'Integrações' };
 const enterHooks = {};
 /* Uma view pode reagir à própria ativação (ex.: o painel remede o carrossel). */
 export function onViewEnter(view, fn) { enterHooks[view] = fn; }

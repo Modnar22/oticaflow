@@ -4,21 +4,23 @@ from __future__ import annotations
 import re
 import sqlite3
 import threading
+import unicodedata
 from datetime import date
 from typing import Any
 
 from fastapi import HTTPException, Request
 
-from . import db, providers
+from . import audit, db, providers
 from .security import decrypt_json, mask_secret
 
 # ---------------------------------------------------------------- automações (iguais ao seed do front)
 AUTOMATIONS: list[dict] = [
-    {"id": "repurchase", "title": "Reposição de lentes", "desc": "Avisa 30 dias antes de o ciclo acabar e oferece a reposição com um clique.", "icon": "i-refresh", "tone": "blue", "trigger": "30 dias antes do fim", "steps": ["Ciclo terminando", "SMS / WhatsApp", "Link 1 clique", "Nova compra"], "result": ""},
+    {"id": "repurchase", "title": "Reposição de lentes", "desc": "Avisa 30 dias antes de o ciclo acabar e oferece a reposição com um clique.", "icon": "i-refresh", "tone": "blue", "trigger": "30 dias antes do fim", "steps": ["Ciclo terminando", "WhatsApp", "Link 1 clique", "Nova compra"], "result": ""},
     {"id": "rx", "title": "Renovação de receita", "desc": "Lembra o cliente 30 dias antes do vencimento e agenda o novo exame.", "icon": "i-calendar", "tone": "cyan", "trigger": "30 dias antes do vencimento", "steps": ["Receita vencendo", "Mensagem", "Agendamento", "Exame feito"], "result": ""},
     {"id": "checkin", "title": "Check-in de adaptação", "desc": "Pergunta como foi a adaptação ao novo grau 7 dias após a entrega.", "icon": "i-alert", "tone": "red", "trigger": "7 dias após a entrega", "steps": ["Entrega", "Pergunta", "Resposta", "Alerta ou indicação"], "result": ""},
     {"id": "spa", "title": "Spa dos Óculos", "desc": "Convida para limpeza ultrassônica, ajuste e troca de plaquetas grátis.", "icon": "i-sparkles", "tone": "green", "trigger": "A cada 4 ou 6 meses", "steps": ["4–6 meses", "Convite", "Visita à loja", "Oportunidade de venda"], "result": ""},
     {"id": "referral", "title": "Gatilho de indicação", "desc": "Após elogio, dispara avaliação no Google e cupom para indicar alguém.", "icon": "i-gift", "tone": "violet", "trigger": "Após resposta positiva", "steps": ["Check-in positivo", "Google Review", "Cupom", "Novo cliente"], "result": ""},
+    {"id": "ready", "title": "Óculos prontos", "desc": "Avisa o cliente pelo WhatsApp assim que a ordem de serviço fica pronta para retirada.", "icon": "i-check-circle", "tone": "green", "trigger": "Venda muda para \"pronto\"", "steps": ["Laboratório", "Montagem", "Pronto", "Aviso no WhatsApp"], "result": "", "transactional": True},
 ]
 AUTOMATION_IDS = {a["id"] for a in AUTOMATIONS}
 # aliases usados pelos templates/disparos do front
@@ -26,8 +28,10 @@ AUTOMATION_ALIASES = {
     "reposicao": "repurchase", "renovacao": "rx", "indicacao": "referral",
     "reposição de lentes": "repurchase", "renovação de receita": "rx", "check-in 7 dias": "checkin",
     "check-in de adaptação": "checkin", "spa dos óculos": "spa", "indicação + google": "referral",
-    "gatilho de indicação": "referral",
+    "gatilho de indicação": "referral", "óculos prontos": "ready", "aviso de óculos pronto": "ready",
 }
+# Mensagens de serviço (ex.: óculos prontos) não são marketing: saem mesmo para quem pediu SAIR.
+TRANSACTIONAL_AUTOMATIONS = {a["id"] for a in AUTOMATIONS if a.get("transactional")}
 
 
 def automation_id(value: str | None) -> str | None:
@@ -47,7 +51,7 @@ def automation_states(conn: sqlite3.Connection, user_id: str) -> dict[str, bool]
 
 
 # ---------------------------------------------------------------- configurações
-SHOP_DEFAULTS = {"monthlyLimit": 500}
+SHOP_DEFAULTS = {"monthlyLimit": 500, "lgpdCnpj": "", "lgpdContact": "", "lgpdAddress": ""}
 USER_DEFAULTS = {"sentBaseline": 0, "revenuePrevious": 0, "sentPrevious": 0, "returnPrevious": 0, "chartRange": "8 semanas", "notifReadSig": "", "theme": "azul", "lang": "pt"}
 
 
@@ -165,10 +169,51 @@ def is_negative(text: str) -> bool:
     return bool(_NEG_RE.search(text or ""))
 
 
+# ---------------------------------------------------------------- LGPD: pedir para sair / voltar a receber
+OPT_OUT_WORDS = {"sair", "parar", "pare", "stop", "cancelar", "descadastrar", "remover", "nao quero mais",
+                 "nao quero receber", "nao quero mais receber", "nao enviar", "nao me envie mais"}
+OPT_IN_WORDS = {"voltar", "aceito", "quero receber", "pode enviar"}
+
+
+def _plain(text: str) -> str:
+    t = unicodedata.normalize("NFD", text or "").encode("ascii", "ignore").decode("ascii").lower()
+    return re.sub(r"\s+", " ", re.sub(r"[^a-z ]", " ", t)).strip()
+
+
+def consent_command(text: str) -> str | None:
+    """'denied' para SAIR e equivalentes, 'granted' para VOLTAR; None para qualquer outra mensagem."""
+    t = _plain(text)
+    if t in OPT_OUT_WORDS:
+        return "denied"
+    if t in OPT_IN_WORDS:
+        return "granted"
+    return None
+
+
+def client_opted_out(client: dict | None) -> bool:
+    return bool(client) and client.get("consent") == "denied"
+
+
+def set_consent(conn: sqlite3.Connection, shop_id: str, client: dict, value: str, source: str) -> dict:
+    row = conn.execute("SELECT * FROM clients WHERE id = ? AND shop_id = ?", (client["id"], shop_id)).fetchone()
+    item = update_entity(conn, "clients", row, {"consent": value, "consentAt": db.now_iso(), "consentSource": source})
+    verb = "pediu para não receber mais mensagens" if value == "denied" else "voltou a aceitar mensagens"
+    audit.record(conn, shop_id, None, "update", "clients", client["id"], f'Cliente "{client.get("name", "")}" {verb} ({source})',
+                 {"consent": [client.get("consent", ""), value]}, user_name="Sistema (WhatsApp)")
+    return item
+
+
 def handle_inbound_reply(request: Request, conn: sqlite3.Connection, shop_id: str, provider: str,
                          integration_id: str | None, from_phone: str, text: str) -> dict | None:
     client = find_client_by_phone(conn, shop_id, from_phone)
     who = client["name"] if client else from_phone
+    command = consent_command(text)
+    if command and client:
+        set_consent(conn, shop_id, client, command, "Respondeu " + text.strip()[:30] + " no WhatsApp")
+        db.log_event(conn, shop_id, provider, integration_id, "webhook", "ok",
+                     f"{who} " + ("pediu para sair: mensagens de marketing bloqueadas." if command == "denied"
+                                  else "voltou a aceitar mensagens."))
+        return None
     if not is_negative(text):
         db.log_event(conn, shop_id, provider, integration_id, "webhook", "ok", f"Resposta de {who} recebida.")
         return None
@@ -213,9 +258,9 @@ def serialize_integration(request: Request, row: sqlite3.Row) -> dict:
         "createdAt": row["created_at"], "updatedAt": row["updated_at"],
     }
     base = base_url(request)
-    hooks = {"whatsapp": "/api/webhooks/whatsapp", "twilio_sms": "/api/webhooks/twilio",
+    hooks = {"whatsapp": "/api/webhooks/whatsapp",
              "mercadopago": f"/api/webhooks/payments/mercadopago?i={row['id']}",
-             "stripe": "/api/webhooks/payments/stripe", "asaas": f"/api/webhooks/payments/asaas?i={row['id']}"}
+             "asaas": f"/api/webhooks/payments/asaas?i={row['id']}"}
     if row["provider"] in hooks:
         out["webhookUrl"] = base + hooks[row["provider"]]
     if row["provider"] == "google_business":

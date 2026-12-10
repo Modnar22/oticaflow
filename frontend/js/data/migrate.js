@@ -77,7 +77,7 @@ export function migrate(saved) {
     // Dono obrigatório: registros órfãos vão para o primeiro usuário.
     OWNED_KEYS.forEach((k) => { if (Array.isArray(s[k])) s[k].forEach((r) => { if (!r.ownerUserId) r.ownerUserId = firstUser; }); });
     // Integrações nunca tiveram credencial: voltam para "desconectado".
-    s.integrations = { whatsapp: false, sms: false, google: false, payments: false };
+    s.integrations = { whatsapp: false, google: false, payments: false };
     migrateSettingsToUsers(s);
     migrateRecordsToV3(s, firstUser);
   }
@@ -104,7 +104,10 @@ export function loadState() {
   const fresh = freshState();
   [...OWNED_KEYS, 'users', 'customTemplates'].forEach((k) => { if (!Array.isArray(s[k])) s[k] = fresh[k]; });
   s.products = s.products.map((p) => normalizeProduct(p, s.users[0].id));
-  s.integrations = { whatsapp: false, sms: false, google: false, payments: false, ...(s.integrations || {}) };
+  s.integrations = { whatsapp: false, google: false, payments: false, ...(s.integrations || {}) };
+  delete s.integrations.sms;
+  // Canal SMS removido: clientes antigos passam a usar WhatsApp.
+  if (Array.isArray(s.clients)) s.clients.forEach((c) => { if (c.channel === 'sms') c.channel = 'whatsapp'; });
   s.userSettings = s.userSettings || {};
   if (!s.users.some((u) => u.id === s.currentUserId)) s.currentUserId = s.users[0].id;
   s.onboarded = s.onboarded === true;

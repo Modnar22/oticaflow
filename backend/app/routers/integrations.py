@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
-from .. import db, providers
+from .. import audit, db, providers
 from ..schemas import IntegrationCreate, IntegrationUpdate
 from ..security import Ctx, current_ctx, encrypt_json, get_db, manager_ctx, new_token
 from ..services import base_url, integration_secrets, serialize_integration
@@ -59,6 +59,7 @@ def create_integration(body: IntegrationCreate, request: Request, ctx: Ctx = Dep
         (iid, ctx.shop_id, body.provider, (body.name or spec["name"]).strip(), "pending", db.dumps(config),
          encrypt_json(request.app.state.fernet, secrets), now, now))
     db.log_event(conn, ctx.shop_id, body.provider, iid, "config", "ok", f"Integração '{body.name or spec['name']}' criada.")
+    audit.record(conn, ctx.shop_id, ctx.user_id, "create", "integrations", iid, f'Integração "{body.name or spec["name"]}" criada')
     out = serialize_integration(request, _get(conn, ctx.shop_id, iid))
     if generated:
         out["generatedSecrets"] = generated  # mostrado só nesta resposta
@@ -83,6 +84,8 @@ def update_integration(iid: str, body: IntegrationUpdate, request: Request, ctx:
                  (body.name or row["name"], db.dumps(config), encrypt_json(request.app.state.fernet, secrets), status,
                   db.now_iso(), iid))
     db.log_event(conn, ctx.shop_id, row["provider"], iid, "config", "ok", "Configuração atualizada.")
+    audit.record(conn, ctx.shop_id, ctx.user_id, "update", "integrations", iid,
+                 f'Integração "{row["name"]}" alterada' + (" (credenciais trocadas)" if body.secrets else ""))
     return serialize_integration(request, _get(conn, ctx.shop_id, iid))
 
 
@@ -91,6 +94,7 @@ def delete_integration(iid: str, ctx: Ctx = Depends(manager_ctx), conn: sqlite3.
     row = _get(conn, ctx.shop_id, iid)
     conn.execute("DELETE FROM integrations WHERE id = ?", (iid,))
     db.log_event(conn, ctx.shop_id, row["provider"], iid, "config", "ok", f"Integração '{row['name']}' removida.")
+    audit.record(conn, ctx.shop_id, ctx.user_id, "delete", "integrations", iid, f'Integração "{row["name"]}" removida')
     return {"ok": True}
 
 

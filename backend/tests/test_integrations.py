@@ -6,8 +6,6 @@ from app import db
 
 WA_TOKEN = "EAAGsuperSecretAccessToken1234567890"
 WA_APP_SECRET = "app-secret-abcdef123456"
-TW_SID = "AC" + "a1" * 16
-TW_TOKEN = "twilio-auth-token-0123456789abcdef"
 
 
 def create_whatsapp(client, **extra):
@@ -34,12 +32,10 @@ def all_db_text(app) -> str:
 
 def test_providers_public_schema(anon):
     provs = {p["key"]: p for p in anon.get("/api/providers").json()}
-    assert set(provs) == {"whatsapp", "twilio_sms", "google_business", "mercadopago", "stripe", "asaas", "webhook"}
+    assert set(provs) == {"whatsapp", "google_business", "mercadopago", "asaas", "webhook"}
     wa = {f["name"]: f for f in provs["whatsapp"]["fields"]}
     assert wa["accessToken"]["type"] == "secret" and wa["appSecret"]["type"] == "secret"
     assert wa["graphVersion"]["type"] == "select" and wa["graphVersion"]["options"]
-    tw = {f["name"]: f for f in provs["twilio_sms"]["fields"]}
-    assert tw["accountSid"]["pattern"] == r"^AC[0-9a-fA-F]{32}$"
     assert {f["name"] for f in provs["asaas"]["fields"]} == {"apiKey", "environment"}
     for p in provs.values():
         assert {"key", "name", "category", "description", "docsUrl", "fields"} <= set(p)
@@ -77,12 +73,6 @@ def test_secrets_masked_and_encrypted(app, client):
 
 
 def test_validation_errors(client):
-    r = client.post("/api/integrations", json={"provider": "twilio_sms", "config": {"accountSid": "XX123"},
-                                               "secrets": {"authToken": "x"}})
-    assert r.status_code == 422 and "Account SID" in r.json()["detail"]
-    r = client.post("/api/integrations", json={"provider": "twilio_sms", "config": {"accountSid": TW_SID},
-                                               "secrets": {"authToken": TW_TOKEN}})
-    assert r.status_code == 422 and "remetente" in r.json()["detail"]
     r = client.post("/api/integrations", json={"provider": "whatsapp", "config": {}, "secrets": {}})
     assert r.status_code == 422 and "obrigatório" in r.json()["detail"]
     r = client.post("/api/integrations", json={"provider": "nada"})
@@ -108,34 +98,6 @@ def test_whatsapp_test_success_with_mocked_http(client, mock_http):
     assert {"id", "at", "provider", "integrationId", "type", "status", "summary"} <= set(events[0])
 
 
-def test_twilio_test_failure_and_network_error(client, mock_http):
-    r = client.post("/api/integrations", json={"provider": "twilio_sms", "config": {"accountSid": TW_SID, "fromNumber": "+15550001111"},
-                                               "secrets": {"authToken": TW_TOKEN}})
-    iid = r.json()["id"]
-
-    def unauthorized(req):
-        assert req.url.path == f"/2010-04-01/Accounts/{TW_SID}.json"
-        assert req.headers["authorization"].startswith("Basic ")
-        return httpx.Response(401, json={"code": 20003, "message": "Authenticate"})
-    mock_http.set(unauthorized)
-    r = client.post(f"/api/integrations/{iid}/test").json()
-    assert r["ok"] is False and "recusou as credenciais" in r["detail"]
-    assert r["integration"]["status"] == "error" and r["integration"]["lastError"]
-
-    def offline(req):
-        raise httpx.ConnectError("dns failure", request=req)
-    mock_http.set(offline)
-    r = client.post(f"/api/integrations/{iid}/test").json()
-    assert r["ok"] is False and "Não foi possível conectar a api.twilio.com" in r["detail"]
-
-    def timeout(req):
-        raise httpx.ReadTimeout("slow", request=req)
-    mock_http.set(timeout)
-    assert "Tempo esgotado" in client.post(f"/api/integrations/{iid}/test").json()["detail"]
-    errs = client.get("/api/integration-events").json()
-    assert sum(1 for e in errs if e["type"] == "test" and e["status"] == "error") == 3
-
-
 def test_payment_providers_and_webhook_ping(client, mock_http):
     seen = []
 
@@ -143,8 +105,6 @@ def test_payment_providers_and_webhook_ping(client, mock_http):
         seen.append((req.method, str(req.url)))
         if req.url.host == "api.mercadopago.com":
             return httpx.Response(200, json={"nickname": "OTICA", "site_id": "MLB"})
-        if req.url.host == "api.stripe.com":
-            return httpx.Response(200, json={"livemode": False, "available": []})
         if "asaas" in req.url.host:
             assert req.headers["access_token"] == "$aact_test"
             return httpx.Response(200, json={"name": "Ótica", "email": "a@b.com"})
@@ -155,7 +115,6 @@ def test_payment_providers_and_webhook_ping(client, mock_http):
     mock_http.set(handler)
     specs = [
         ("mercadopago", {}, {"accessToken": "APP_USR-123"}),
-        ("stripe", {}, {"secretKey": "sk_test_123", "webhookSecret": "whsec_abc"}),
         ("asaas", {"environment": "sandbox"}, {"apiKey": "$aact_test"}),
         ("webhook", {"url": "https://hooks.exemplo.com/in"}, {}),
     ]
@@ -168,7 +127,6 @@ def test_payment_providers_and_webhook_ping(client, mock_http):
         assert r["ok"], (provider, r)
     urls = [u for _, u in seen]
     assert "https://api.mercadopago.com/users/me" in urls
-    assert "https://api.stripe.com/v1/balance" in urls
     assert "https://api-sandbox.asaas.com/v3/myAccount" in urls
 
 

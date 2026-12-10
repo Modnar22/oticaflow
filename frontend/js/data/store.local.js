@@ -4,8 +4,11 @@ import { toast } from '../ui/toast.js';
 import { loadState } from './migrate.js';
 import { OWNED_KEYS, STORAGE_KEY, defaultUserSettings, normalizeProduct } from './seed.js';
 import { setState, state } from './state.js';
+import { prepareLocalOrder } from '../domain/orders.js';
 
-const PREFIX = { clients: 'c', products: 'p-', dispatches: 'd', alerts: 'a', checkins: 'k', referrals: 'r', offers: 'o', spa: 's', templates: 't', purchases: 'b' };
+const userName = () => (state.users || []).find((u) => u.id === state.currentUserId)?.name || '';
+
+const PREFIX = { clients: 'c', products: 'p-', dispatches: 'd', alerts: 'a', checkins: 'k', referrals: 'r', offers: 'o', spa: 's', templates: 't', purchases: 'b', orders: 'os' };
 const KEY = { templates: 'customTemplates' };
 const notAvailable = () => Promise.reject(new Error('Disponível apenas com o servidor do ÓticaFlow.'));
 
@@ -35,10 +38,14 @@ export const localStore = {
   async get(name, id) { return (state[KEY[name] || name] || []).find((x) => x.id === id) || null; },
   async create(name, data) {
     const base = { id: uid(PREFIX[name] || ''), ...(name === 'templates' ? {} : { ownerUserId: state.currentUserId }), ...data };
+    if (name === 'orders') return prepareLocalOrder(base, null, userName());
     return name === 'products' ? normalizeProduct(base, state.currentUserId) : base;
   },
-  async update(name, id, patch, current) { return { ...current, ...patch }; },
-  async remove() { return true; },
+  async update(name, id, patch, current) { return name === 'orders' ? prepareLocalOrder(patch, current, userName()) : { ...current, ...patch }; },
+  async remove(name) {
+    if (name === 'orders') throw Object.assign(new Error('Vendas não são excluídas: use "Cancelar venda" para manter o histórico.'), { status: 409 });
+    return true;
+  },
   async updateSettings(patch) { return Object.assign(settingsOf(state.currentUserId), patch); },
   async setAutomation(id, on) {
     const s = settingsOf(state.currentUserId);
