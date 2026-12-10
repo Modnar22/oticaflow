@@ -17,14 +17,14 @@ ENTITY_LABELS = {
     "referrals": "Indicação", "offers": "Oferta", "spa": "Agendamento do Spa", "templates": "Template",
     "purchases": "Compra", "orders": "Venda", "users": "Usuário", "settings": "Configurações",
     "automations": "Automação", "integrations": "Integração", "api_keys": "Chave de API", "auth": "Acesso",
-    "payment_links": "Link de pagamento", "import": "Importação",
+    "payment_links": "Link de pagamento", "import": "Importação", "cash": "Caixa",
 }
 ACTION_LABELS = {"create": "criado(a)", "update": "alterado(a)", "delete": "excluído(a)"}
 
 # campos cujo valor nunca vai para o registro
 SENSITIVE_FIELDS = {"cpf", "password", "password_hash", "secrets", "apiKey", "token"}
 # campos grandes ou derivados: só registra que mudaram
-OPAQUE_FIELDS = {"photo", "image", "logo", "movements", "statusHistory", "items", "payments", "links"}
+OPAQUE_FIELDS = {"photo", "image", "logo", "movements", "statusHistory", "items", "payments", "links", "summary"}
 IGNORED_FIELDS = {"id", "ownerUserId", "createdAt", "updatedAt", "shopId", "productId", "purchaseId", "clientId", "tone"}
 # nomes dos campos em português, para o resumo e a tela do registro
 FIELD_LABELS = {
@@ -39,13 +39,18 @@ FIELD_LABELS = {
     "date": "data", "amount": "valor", "description": "descrição", "stock": "estoque", "minStock": "estoque mínimo",
     "price": "preço", "cost": "custo", "movements": "movimentações", "category": "categoria", "active": "ativo",
     "photo": "foto", "monthlyLimit": "limite mensal", "lgpdCnpj": "CNPJ", "lgpdContact": "contato do encarregado",
-    "lgpdAddress": "endereço da ótica", "brand": "marca", "access": "nível de acesso", "role": "cargo", "unit": "unidade",
+    "lgpdAddress": "endereço da ótica", "brand": "marca", "openingAmount": "troco inicial",
+    "countedCash": "dinheiro contado", "expectedCash": "dinheiro esperado", "difference": "diferença", "summary": "resumo",
+    "salesCount": "vendas", "closedAt": "fechamento", "closedBy": "fechado por", "warrantyFrameMonths": "garantia da armação",
+    "warrantyLensMonths": "garantia das lentes", "warrantyTerms": "termo de garantia", "access": "nível de acesso", "role": "cargo", "unit": "unidade",
 }
 MAX_VALUE = 200
 
 
 def display_name(entity: str, data: dict | None) -> str:
     d = data or {}
+    if entity == "cash" and d.get("date"):
+        return "de " + "/".join(reversed(str(d["date"]).split("-")))
     if entity == "orders" and d.get("number"):
         return f"#{d['number']}" + (f" ({d['clientName']})" if d.get("clientName") else "")
     for key in ("name", "title", "client", "friend", "description", "message"):

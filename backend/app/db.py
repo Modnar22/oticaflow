@@ -11,7 +11,7 @@ from typing import Any, Iterator
 
 ENTITY_TABLES = (
     "clients", "products", "dispatches", "alerts", "checkins",
-    "referrals", "offers", "spa", "templates", "purchases", "orders",
+    "referrals", "offers", "spa", "templates", "purchases", "orders", "cash",
 )
 
 SCHEMA = """

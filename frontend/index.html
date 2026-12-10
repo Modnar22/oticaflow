@@ -60,6 +60,7 @@
   <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5Z"/></symbol>
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></symbol>
   <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></symbol>
+  <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h13v4"/><path d="M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2z"/><circle cx="16" cy="14.5" r="1.2"/></symbol>
   <symbol id="i-cart" viewBox="0 0 24 24"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12.4a2 2 0 0 0 2 1.6h8.6a2 2 0 0 0 2-1.6L22 7H6"/></symbol>
   <symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 9 5-5 5 5M12 4v12"/></symbol>
 </svg>
@@ -81,6 +82,7 @@
       <button class="nav-item active" data-view="dashboard"><svg class="icon"><use href="#i-grid"></use></svg><span>Visão geral</span></button>
       <button class="nav-item" data-view="clients"><svg class="icon"><use href="#i-users"></use></svg><span>Clientes</span><em class="nav-count" id="navClientsCount">0</em></button>
       <button class="nav-item" data-view="orders"><svg class="icon"><use href="#i-cart"></use></svg><span>Vendas</span><em class="nav-count" id="navOrdersCount" hidden>0</em></button>
+      <button class="nav-item" data-view="cash"><svg class="icon"><use href="#i-wallet"></use></svg><span>Caixa</span><em class="nav-count" id="navCashState" hidden>aberto</em></button>
       <button class="nav-item" data-view="inventory"><svg class="icon"><use href="#i-box"></use></svg><span>Inventário</span><em class="nav-count" id="navProductsCount">0</em></button>
       <button class="nav-item" data-view="spa"><svg class="icon"><use href="#i-sparkles"></use></svg><span>Spa dos Óculos</span></button>
       <button class="nav-item" data-view="referrals"><svg class="icon"><use href="#i-gift"></use></svg><span>Indicações</span></button>
@@ -230,6 +232,10 @@
           <div class="card">
             <div class="card-head"><div><h3>Precisa de atenção agora</h3><p>Clientes que responderam com desconforto</p></div><button class="link-btn danger-text" data-goto="alerts">Ver todos <svg class="icon"><use href="#i-chevron-right"></use></svg></button></div>
             <div class="alert-mini-list" id="dashAlerts"></div>
+            <div class="birthday-block" id="birthdayBlock" hidden>
+              <h4><svg class="icon"><use href="#i-gift"></use></svg> Aniversariantes da semana</h4>
+              <div class="birthday-list" id="birthdayList"></div>
+            </div>
           </div>
         </div>
 
@@ -300,6 +306,59 @@
             </table>
           </div>
           <div class="table-foot"><span id="orderCount">—</span><span>Clique em uma venda para avançar a etapa, receber ou imprimir a OS</span></div>
+        </div>
+      </section>
+
+      <!-- ======== VIEW: CASH ======== -->
+      <section class="view" id="view-cash">
+        <div class="page-head">
+          <div><span class="eyebrow">BALCÃO</span><h1>Caixa do dia</h1><p>Abertura, sangrias, recebimentos por forma de pagamento e fechamento conferido.</p></div>
+          <div class="head-actions"><button class="btn btn-ghost" id="cashPrint" hidden><svg class="icon"><use href="#i-download"></use></svg> Imprimir resumo</button></div>
+        </div>
+        <div class="card cash-open" id="cashOpenCard" hidden>
+          <div><h3>Caixa fechado</h3><p id="cashOpenHint">Abra o caixa no início do dia informando o troco que está na gaveta.</p></div>
+          <form id="cashOpenForm" class="cash-inline" novalidate>
+            <label class="field"><span>Troco inicial (R$)</span><input type="number" name="openingAmount" min="0" step="0.01" value="0" /></label>
+            <button type="submit" class="btn btn-primary"><svg class="icon"><use href="#i-check"></use></svg> Abrir caixa</button>
+          </form>
+        </div>
+        <div id="cashSession" hidden>
+          <div class="cash-status" id="cashStatus"></div>
+          <div class="mini-stats" id="cashTiles"></div>
+          <div class="cash-grid">
+            <div class="card settings-card">
+              <div class="card-head"><div><h3>Recebimentos do dia</h3><p>Pagamentos lançados nas vendas com a data de hoje</p></div></div>
+              <div class="cash-list" id="cashPayments"></div>
+            </div>
+            <div class="card settings-card">
+              <div class="card-head"><div><h3>Sangria e suprimento</h3><p>Dinheiro que sai (depósito, despesa) ou entra (troco) na gaveta</p></div></div>
+              <form id="cashMoveForm" class="cash-inline" novalidate>
+                <select name="type" aria-label="Tipo de movimentação"><option value="sangria">Sangria (saída)</option><option value="suprimento">Suprimento (entrada)</option></select>
+                <input type="number" name="amount" min="0.01" step="0.01" placeholder="Valor (R$)" aria-label="Valor" />
+                <input name="note" maxlength="200" placeholder="Motivo (ex.: depósito no banco)" aria-label="Motivo" />
+                <button type="submit" class="btn btn-ghost btn-sm"><svg class="icon"><use href="#i-plus"></use></svg> Lançar</button>
+              </form>
+              <div class="cash-list" id="cashMoves"></div>
+            </div>
+          </div>
+          <div class="card settings-card" id="cashCloseCard">
+            <div class="card-head"><div><h3>Fechamento</h3><p>Conte o dinheiro da gaveta e confira com o esperado</p></div></div>
+            <form id="cashCloseForm" class="cash-inline" novalidate>
+              <label class="field"><span>Dinheiro contado na gaveta (R$)</span><input type="number" name="countedCash" min="0" step="0.01" /></label>
+              <label class="field cash-notes"><span>Observações</span><input name="notes" maxlength="500" placeholder="Ex.: diferença de troco" /></label>
+              <button type="submit" class="btn btn-primary"><svg class="icon"><use href="#i-check"></use></svg> Fechar caixa</button>
+            </form>
+            <p class="limit-info" id="cashDiffPreview" aria-live="polite"></p>
+          </div>
+        </div>
+        <div class="card table-card">
+          <div class="table-toolbar"><strong>Caixas anteriores</strong></div>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead><tr><th>Data</th><th>Aberto por</th><th>Fechado por</th><th>Recebido</th><th>Dinheiro esperado</th><th>Contado</th><th>Diferença</th><th></th></tr></thead>
+              <tbody id="cashHistory"></tbody>
+            </table>
+          </div>
         </div>
       </section>
 
@@ -540,6 +599,15 @@
             <p class="limit-info" id="limitInfo" aria-live="polite"></p>
             <div class="modal-foot"><button type="button" class="btn btn-primary" id="saveMetricsBtn"><svg class="icon"><use href="#i-check"></use></svg> Salvar parâmetros</button></div>
           </div>
+          <div class="card settings-card" id="warrantyCard">
+            <div class="card-head"><div><h3>Recibo e garantia</h3><p>Prazos e termo impressos no recibo e enviados pelo WhatsApp</p></div></div>
+            <div class="form-grid">
+              <label class="field"><span>Garantia da armação (meses)</span><input type="number" id="warrantyFrameMonths" min="0" max="120" step="1" /></label>
+              <label class="field"><span>Garantia das lentes (meses)</span><input type="number" id="warrantyLensMonths" min="0" max="120" step="1" /></label>
+            </div>
+            <label class="field"><span>Termo de garantia</span><textarea id="warrantyTerms" rows="5" maxlength="3000"></textarea></label>
+            <div class="modal-foot"><button type="button" class="btn btn-primary" id="saveWarrantyBtn"><svg class="icon"><use href="#i-check"></use></svg> Salvar garantia</button></div>
+          </div>
           <div class="card settings-card" id="privacyCard">
             <div class="card-head"><div><h3>Privacidade e LGPD</h3><p>Dados da ótica como controladora e política de privacidade para os clientes</p></div></div>
             <div class="form-grid">
@@ -597,10 +665,13 @@
       <h3 class="form-section-title">Pagamento</h3>
       <div class="form-grid">
         <label class="field"><span>Desconto (R$)</span><input type="number" name="discount" min="0" step="0.01" value="0" /></label>
+      </div>
+      <div class="form-grid" id="orderPayNow">
         <label class="field"><span>Entrada / valor pago agora (R$)</span><input type="number" name="paidNow" min="0" step="0.01" value="0" /></label>
         <label class="field"><span>Forma de pagamento</span><select name="method" id="orderMethod"></select></label>
         <label class="field"><span>Parcelas</span><input type="number" name="installments" min="1" max="24" value="1" /></label>
       </div>
+      <p class="field-hint" id="orderEditNote" hidden>Os pagamentos já lançados continuam como estão. Para receber mais, use "Receber" na ordem de serviço. O estoque é ajustado conforme os itens mudarem.</p>
       <div class="order-totals" id="orderTotals"></div>
       <label class="field"><span>Observações (receita, medidas, pedido ao laboratório)</span><textarea name="notes" rows="3" maxlength="2000" placeholder="Ex.: DNP 31/32, altura 18 mm, antirreflexo azul"></textarea><small class="field-hint">Dado de saúde (LGPD): registre só o necessário para o pedido.</small></label>
       <div class="modal-foot"><button type="button" class="btn btn-ghost" data-close-modal>Cancelar</button><button type="submit" class="btn btn-primary" id="orderSubmit"><svg class="icon"><use href="#i-check"></use></svg> Registrar venda</button></div>
@@ -624,7 +695,7 @@
       </div>
       <p class="order-notes" id="orderDetailNotes" hidden></p>
       <div class="modal-foot modal-foot-split">
-        <div><button type="button" class="btn btn-ghost danger" id="orderCancel"><svg class="icon"><use href="#i-x"></use></svg> Cancelar venda</button><button type="button" class="btn btn-ghost" id="orderPrint"><svg class="icon"><use href="#i-download"></use></svg> Imprimir OS</button><button type="button" class="btn btn-wa-ghost" id="orderNotify"><svg class="icon"><use href="#i-whatsapp"></use></svg> Avisar cliente</button></div>
+        <div><button type="button" class="btn btn-ghost danger" id="orderCancel"><svg class="icon"><use href="#i-x"></use></svg> Cancelar venda</button><button type="button" class="btn btn-ghost" id="orderEdit"><svg class="icon"><use href="#i-edit"></use></svg> Editar venda</button><button type="button" class="btn btn-ghost" id="orderPrint"><svg class="icon"><use href="#i-download"></use></svg> Imprimir OS</button><button type="button" class="btn btn-ghost" id="orderReceipt"><svg class="icon"><use href="#i-check-circle"></use></svg> Recibo e garantia</button><button type="button" class="btn btn-wa-ghost" id="orderReceiptWa"><svg class="icon"><use href="#i-whatsapp"></use></svg> Enviar recibo</button><button type="button" class="btn btn-wa-ghost" id="orderNotify"><svg class="icon"><use href="#i-whatsapp"></use></svg> Avisar cliente</button></div>
         <div><button type="button" class="btn btn-primary" id="orderAdvance"><svg class="icon"><use href="#i-chevron-right"></use></svg> Avançar etapa</button></div>
       </div>
     </div>

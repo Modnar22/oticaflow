@@ -5,14 +5,15 @@ import { fmt, fmtFull, monthKey, todayIso } from '../core/dates.js';
 import { t } from '../core/i18n.js';
 import { money2 } from '../core/format.js';
 import { api } from '../data/api.js';
-import { state } from '../data/state.js';
+import { isServer, state } from '../data/state.js';
 import { ORDER_FLOW, ORDER_ITEM_KINDS, ORDER_STATUS, PAYMENT_METHODS, PURCHASE_SOURCES } from '../domain/catalog.js';
 import { findClient } from '../domain/events.js';
 import { integrationOn } from '../domain/channels.js';
 import { deliver, sendManualWhatsapp, showSendError, templateForAutomation } from '../domain/messaging.js';
 import { computeTotals, validateOrder } from '../domain/orders.js';
-import { makeMovement } from '../domain/stock.js';
-import { currentBrand, isAutomationOn, owned } from '../domain/session.js';
+import { currentBrand, isAutomationOn, owned, us } from '../domain/session.js';
+import { logAuditEvent } from './clients.js';
+import { openSession } from './cash.js';
 import { exportCsv } from '../ui/files.js';
 import { forceCloseModal, openModal } from '../ui/modal.js';
 import { switchView } from '../ui/nav.js';
@@ -22,6 +23,7 @@ import { renderAll } from './render.js';
 
 let tab = 'abertas';
 let detailOrderId = null;
+let editingOrderId = null;
 let rows = [];
 
 const methodOptions = (sel = 'pix') => Object.entries(PAYMENT_METHODS).map(([k, v]) => `<option value="${k}"${k === sel ? ' selected' : ''}>${esc(t(v))}</option>`).join('');
@@ -92,6 +94,7 @@ function addItem(kind) {
 }
 function readForm() {
   const f = $('#orderForm');
+  const editing = editingOrderId ? findOrder(editingOrderId) : null;
   const items = [...$('#orderItems').children].map((row) => ({
     kind: row.dataset.kind,
     productId: row.querySelector('.oi-product').value || null,
@@ -99,20 +102,31 @@ function readForm() {
     qty: Math.max(1, Math.round(Number(row.querySelector('.oi-qty').value) || 1)),
     unitPrice: Math.max(0, Number(row.querySelector('.oi-price').value) || 0)
   }));
-  const paidNow = Math.max(0, Number(f.paidNow.value) || 0);
-  const payments = paidNow > 0 ? [{ method: f.method.value, amount: Math.round(paidNow * 100) / 100, installments: Math.max(1, Number(f.installments.value) || 1), date: f.date.value || todayIso(), note: t('Entrada') }] : [];
+  const paidNow = editing ? 0 : Math.max(0, Number(f.paidNow.value) || 0);
+  const payments = editing ? (editing.payments || []) : paidNow > 0 ? [{ method: f.method.value, amount: Math.round(paidNow * 100) / 100, installments: Math.max(1, Number(f.installments.value) || 1), date: f.date.value || todayIso(), note: t('Entrada') }] : [];
   return {
     clientId: f.clientId.value, date: f.date.value || todayIso(), expectedDate: f.expectedDate.value || '', lab: f.lab.value.trim(),
-    source: f.source.value, items, discount: Math.max(0, Number(f.discount.value) || 0), payments, notes: f.notes.value.trim(), status: 'aguardando'
+    source: f.source.value, items, discount: Math.max(0, Number(f.discount.value) || 0), payments, notes: f.notes.value.trim(),
+    status: editing ? editing.status : 'aguardando'
   };
 }
 function updateFormTotals() {
   const tt = computeTotals(readForm());
-  $('#orderTotals').innerHTML = `<span>${t('Subtotal')} <strong>${money2(tt.subtotal)}</strong></span><span>${t('Desconto')} <strong>− ${money2(tt.discount)}</strong></span><span class="order-total-main">${t('Total')} <strong>${money2(tt.total)}</strong></span><span>${t('Pago agora')} <strong>${money2(tt.paid)}</strong></span><span>${t('Saldo a receber')} <strong class="${tt.balance > 0 ? 'danger-text' : ''}">${money2(tt.balance)}</strong></span>`;
+  $('#orderTotals').innerHTML = `<span>${t('Subtotal')} <strong>${money2(tt.subtotal)}</strong></span><span>${t('Desconto')} <strong>− ${money2(tt.discount)}</strong></span><span class="order-total-main">${t('Total')} <strong>${money2(tt.total)}</strong></span><span>${editingOrderId ? t('Já pago') : t('Pago agora')} <strong>${money2(tt.paid)}</strong></span><span>${t('Saldo a receber')} <strong class="${tt.balance > 0 ? 'danger-text' : ''}">${money2(tt.balance)}</strong></span>`;
+}
+function setOrderFormMode(order) {
+  editingOrderId = order?.id || null;
+  const f = $('#orderForm');
+  $('#orderModalTitle').textContent = order ? t('Editar venda #{n}', { n: order.number }) : t('Nova venda');
+  $('#orderSubmit').innerHTML = `<svg class="icon"><use href="#i-check"></use></svg> ${order ? t('Salvar alterações') : t('Registrar venda')}`;
+  f.clientId.disabled = !!order;
+  $('#orderPayNow').hidden = !!order;
+  $('#orderEditNote').hidden = !order;
 }
 export function openNewOrder(clientId = '') {
   const f = $('#orderForm');
   f.reset();
+  setOrderFormMode(null);
   fillClientPicker(f.clientId, { selectedId: clientId, placeholder: t('Selecione o cliente') });
   f.date.value = todayIso();
   $('#orderMethod').innerHTML = methodOptions('pix');
@@ -123,48 +137,59 @@ export function openNewOrder(clientId = '') {
   addItem('lente');
   if (clientId) $('#orderItems .oi-desc')?.focus(); else f.clientId.focus();
 }
+/* Edição dos itens, desconto e dados do pedido. Pagamentos já lançados ficam como estão (entram no caixa). */
+function openEditOrder(id) {
+  const o = findOrder(id); if (!o) return;
+  const f = $('#orderForm');
+  f.reset();
+  setOrderFormMode(o);
+  fillClientPicker(f.clientId, { selectedId: o.clientId });
+  f.date.value = o.date || todayIso();
+  f.expectedDate.value = o.expectedDate || '';
+  f.lab.value = o.lab || '';
+  f.source.value = o.source || 'other';
+  f.discount.value = o.discount || 0;
+  f.notes.value = o.notes || '';
+  $('#orderItems').innerHTML = '';
+  forceCloseModal();
+  openModal('orderModal');
+  (o.items || []).forEach((item) => {
+    $('#orderItems').insertAdjacentHTML('beforeend', itemRow(item));
+    const sel = $('#orderItems').lastElementChild.querySelector('.oi-product');
+    fillProductPicker(sel, { selectedId: item.productId || '', placeholder: t('Sem produto do estoque') });
+  });
+  updateFormTotals();
+}
+/* No servidor, estoque, compra e cliente mudam junto com a venda: só recarregamos essas listas. */
+async function syncOrderEffects() {
+  if (!isServer()) return;
+  await Promise.all([api.products.list(), api.purchases.list(), api.clients.list()]);
+}
 async function submitOrder(e) {
   e.preventDefault();
   const data = readForm();
   const err = validateOrder(data);
   if (err) { toast(t(err), 'error'); return; }
-  const client = findClient(data.clientId);
   const btn = $('#orderSubmit');
   btn.disabled = true;
   let order;
+  const editing = editingOrderId;
   try {
-    order = await api.orders.create(data);
-    await afterSale(order, client);
+    if (editing) {
+      const { clientId, payments, status, ...patch } = data;
+      order = await api.orders.update(editing, patch);
+    } else {
+      order = await api.orders.create(data);
+    }
+    await syncOrderEffects();
   } catch (error) { toastError(error); return; } finally { btn.disabled = false; }
+  editingOrderId = null;
   forceCloseModal();
   renderAll();
-  toast(t('Venda #{n} registrada: {total}.', { n: order.number, total: money2(order.total) }));
+  if (!editing && order.paid > 0) warnCashClosed();
+  toast(editing ? t('Venda #{n} atualizada: {total}.', { n: order.number, total: money2(order.total) })
+    : t('Venda #{n} registrada: {total}.', { n: order.number, total: money2(order.total) }));
   openOrderDetail(order.id);
-}
-/* Baixa de estoque, compra vinculada (receita e relatórios) e última compra no cadastro do cliente. */
-async function afterSale(order, client) {
-  for (const item of order.items || []) {
-    const p = findProduct(item.productId);
-    if (!p) continue;
-    await api.products.update(p.id, {
-      stock: Math.max(0, (Number(p.stock) || 0) - item.qty),
-      movements: [makeMovement({ type: 'saida', qty: item.qty, reason: `Venda OS #${order.number}`, date: order.date, clientId: order.clientId, clientName: order.clientName }), ...(p.movements || [])]
-    });
-  }
-  const purchase = await api.purchases.create({
-    clientId: order.clientId, productId: (order.items.find((i) => i.productId) || {}).productId || null, amount: order.total,
-    date: order.date, description: `OS #${order.number} — ${order.items.map((i) => i.description).join(', ')}`.slice(0, 80), source: order.source || 'other'
-  });
-  await api.orders.update(order.id, { purchaseId: purchase.id });
-  if (client) {
-    const main = order.items.find((i) => i.kind === 'armacao' && i.productId) || order.items.find((i) => i.productId) || order.items[0];
-    const prod = findProduct(main?.productId);
-    await api.clients.update(client.id, {
-      product: prod?.name || main?.description || client.product, productId: prod?.id || client.productId || null,
-      ...(prod?.category && ['Lentes de contato', 'Óculos de grau', 'Óculos de sol'].includes(prod.category) ? { type: prod.category } : {}),
-      purchaseDate: order.date, returned: true
-    });
-  }
 }
 
 /* ---------- Detalhe da OS ---------- */
@@ -192,6 +217,9 @@ export function openOrderDetail(id) {
   adv.hidden = cancelled || !next;
   if (next) adv.innerHTML = `<svg class="icon"><use href="#i-chevron-right"></use></svg> ${esc(t('Mover para "{etapa}"', { etapa: t(ORDER_STATUS[next].short) }))}`;
   $('#orderCancel').hidden = cancelled || o.status === 'entregue';
+  $('#orderEdit').hidden = cancelled;
+  $('#orderReceipt').hidden = cancelled;
+  $('#orderReceiptWa').hidden = cancelled || !c;
   $('#orderNotify').hidden = o.status !== 'pronto' || !c;
   if (o.status === 'pronto') $('#orderNotify').innerHTML = `<svg class="icon"><use href="#i-whatsapp"></use></svg> ${o.readyNotifiedAt ? t('Avisar de novo') : t('Avisar cliente')}`;
   forceCloseModal();
@@ -205,10 +233,7 @@ async function advance() {
   let updated;
   try {
     updated = await api.orders.update(o.id, { status: next });
-    if (next === 'entregue') {
-      const c = findClient(o.clientId);
-      if (c) await api.clients.update(c.id, { deliveryDate: todayIso() });
-    }
+    if (next === 'entregue') await syncOrderEffects();
   } catch (err) { toastError(err); return; }
   renderAll();
   toast(t('OS #{n}: {etapa}.', { n: o.number, etapa: t(ORDER_STATUS[next].label) }));
@@ -251,6 +276,7 @@ async function receivePayment(e) {
   } catch (err) { toastError(err); return; }
   renderAll();
   toast(t('Recebido {v} na OS #{n}.', { v: money2(amount), n: o.number }));
+  warnCashClosed();
   openOrderDetail(o.id);
 }
 
@@ -259,19 +285,86 @@ async function cancelOrder() {
   if (!window.confirm(t('Cancelar a venda #{n}? Os itens voltam ao estoque e a receita sai dos relatórios. A venda fica no histórico.', { n: o.number }))) return;
   try {
     await api.orders.update(o.id, { status: 'cancelado' });
-    for (const item of o.items || []) {
-      const p = findProduct(item.productId);
-      if (!p) continue;
-      await api.products.update(p.id, {
-        stock: (Number(p.stock) || 0) + item.qty,
-        movements: [makeMovement({ type: 'entrada', qty: item.qty, reason: `Cancelamento OS #${o.number}`, clientId: o.clientId, clientName: o.clientName }), ...(p.movements || [])]
-      });
-    }
-    if (o.purchaseId && (state.purchases || []).some((p) => p.id === o.purchaseId)) await api.purchases.remove(o.purchaseId);
+    await syncOrderEffects();
   } catch (err) { toastError(err); return; }
   renderAll();
   toast(t('Venda #{n} cancelada.', { n: o.number }), 'info');
   openOrderDetail(o.id);
+}
+
+/* Recebimento sem caixa aberto: o valor entra no caixa do dia quando ele for aberto, mas vale o lembrete. */
+function warnCashClosed() {
+  if (!openSession()) toast(t('O caixa de hoje não está aberto. Abra o caixa para conferir os recebimentos no fim do dia.'), 'info', { label: t('Abrir Caixa'), onClick: () => switchView('cash') });
+}
+
+/* ---------- Recibo e termo de garantia ---------- */
+const addMonths = (iso, n) => { const d = new Date(`${iso}T12:00:00`); d.setMonth(d.getMonth() + Number(n || 0)); return d.toISOString().slice(0, 10); };
+const brDate = (iso) => (iso ? iso.split('-').reverse().join('/') : '—');
+/* Garantia conta da entrega; antes de entregar, da data da venda. */
+export function warrantyInfo(o, settings = us()) {
+  const delivered = (o.statusHistory || []).filter((h) => h.status === 'entregue').map((h) => String(h.at).slice(0, 10)).pop();
+  const start = delivered || o.date;
+  const kinds = new Set((o.items || []).map((i) => i.kind));
+  const frame = Number(settings.warrantyFrameMonths ?? 12), lens = Number(settings.warrantyLensMonths ?? 3);
+  const lines = [];
+  if (kinds.has('armacao') && frame > 0) lines.push({ label: 'Armação', months: frame, until: addMonths(start, frame) });
+  if ((kinds.has('lente') || kinds.has('tratamento')) && lens > 0) lines.push({ label: 'Lentes e tratamentos', months: lens, until: addMonths(start, lens) });
+  return { start, delivered: !!delivered, lines, terms: settings.warrantyTerms || '' };
+}
+export function receiptText(o) {
+  const w = warrantyInfo(o);
+  const items = (o.items || []).map((i) => `• ${i.qty > 1 ? `${i.qty}x ` : ''}${i.description}: ${money2(i.qty * i.unitPrice)}`).join('\n');
+  const pays = (o.payments || []).map((p) => `• ${brDate(p.date)} ${t(PAYMENT_METHODS[p.method] || p.method)}${p.installments > 1 ? ` (${p.installments}x)` : ''}: ${money2(p.amount)}`).join('\n');
+  const war = w.lines.map((l) => `• ${t(l.label)}: ${t('até {data}', { data: brDate(l.until) })}`).join('\n');
+  return [
+    t('Olá, {nome}! Segue o recibo da sua compra na {loja}.', { nome: (o.clientName || '').split(' ')[0], loja: currentBrand() }),
+    '', `*${t('Recibo — OS nº {n}', { n: o.number })}* (${brDate(o.date)})`, items,
+    o.discount ? `${t('Desconto')}: − ${money2(o.discount)}` : null, `*${t('Total')}: ${money2(o.total)}*`,
+    pays ? `\n${t('Pagamentos')}:\n${pays}` : null, o.balance > 0 ? `${t('Saldo a pagar')}: ${money2(o.balance)}` : t('Pagamento quitado. Obrigado!'),
+    war ? `\n*${t('Garantia')}*${w.delivered ? '' : ` (${t('contada a partir da entrega')})`}:\n${war}` : null,
+    w.terms ? `\n${w.terms}` : null
+  ].filter((x) => x != null).join('\n');
+}
+function printReceipt(o) {
+  const c = findClient(o.clientId) || {};
+  const s = us();
+  const w = warrantyInfo(o);
+  const win = window.open('', '_blank', 'width=820,height=900');
+  if (!win) { toast('Permita pop-ups para imprimir o recibo.', 'error'); return; }
+  const lines = (o.items || []).map((i) => `<tr><td>${esc(i.description)}</td><td class="r">${i.qty}</td><td class="r">${money2(i.unitPrice)}</td><td class="r">${money2(i.qty * i.unitPrice)}</td></tr>`).join('');
+  const pays = (o.payments || []).map((p) => `<tr><td>${brDate(p.date)}</td><td>${esc(PAYMENT_METHODS[p.method] || p.method)}${p.installments > 1 ? ` (${p.installments}x)` : ''}</td><td class="r">${money2(p.amount)}</td></tr>`).join('') || '<tr><td colspan="3">—</td></tr>';
+  const war = w.lines.map((l) => `<li><b>${esc(l.label)}:</b> ${l.months} ${l.months === 1 ? 'mês' : 'meses'} — até ${brDate(l.until)}</li>`).join('');
+  const shop = [s.lgpdCnpj ? `CNPJ ${esc(s.lgpdCnpj)}` : '', s.lgpdAddress ? esc(s.lgpdAddress) : ''].filter(Boolean).join(' • ');
+  win.document.write(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Recibo OS ${esc(o.number)}</title><style>
+    body{font:12px/1.5 system-ui,sans-serif;color:#0f172a;max-width:760px;margin:24px auto;padding:0 16px}header{display:flex;justify-content:space-between;border-bottom:2px solid #0f172a;padding-bottom:8px;margin-bottom:12px}
+    h1{font-size:18px;margin:0}h2{font-size:14px;margin:18px 0 6px}.muted{color:#64748b}table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #e2e8f0;padding:5px 6px;text-align:left}th{background:#f8fafc}.r{text-align:right}
+    .tot{text-align:right;margin-top:6px}.box{border:1px solid #cbd5e1;border-radius:8px;padding:10px 14px}.sign{display:flex;gap:40px;margin-top:40px}.sign div{flex:1;border-top:1px solid #0f172a;padding-top:4px;text-align:center}
+    @media print{body{margin:0}}</style></head><body>
+    <header><div><h1>${esc(currentBrand())}</h1><div class="muted">${shop}</div></div><div class="r"><b>RECIBO — OS nº ${esc(o.number)}</b><div class="muted">${brDate(o.date)}</div></div></header>
+    <p><b>Cliente:</b> ${esc(o.clientName || c.name || '')}${c.cpf ? ` • CPF ${esc(formatCpf(c.cpf))}` : ''}${c.phone ? ` • ${esc(c.phone)}` : ''}</p>
+    <table><thead><tr><th>Descrição</th><th class="r">Qtd</th><th class="r">Unit.</th><th class="r">Total</th></tr></thead><tbody>${lines}</tbody></table>
+    <p class="tot">Subtotal ${money2(o.subtotal)}${o.discount ? ` • Desconto ${money2(o.discount)}` : ''} • <b>Total ${money2(o.total)}</b></p>
+    <h2>Pagamentos</h2><table><thead><tr><th>Data</th><th>Forma</th><th class="r">Valor</th></tr></thead><tbody>${pays}</tbody></table>
+    <p class="tot"><b>${o.balance > 0 ? `Saldo a pagar: ${money2(o.balance)}` : 'Pagamento quitado'}</b></p>
+    <p>Recebemos de ${esc(o.clientName || '')} a quantia de <b>${money2(o.paid)}</b> referente aos itens acima.</p>
+    <h2>Termo de garantia</h2><div class="box">${war ? `<ul>${war}</ul>` : '<p>Itens sem garantia de fabricação.</p>'}
+    <p class="muted">${w.delivered ? `Prazos contados da entrega em ${brDate(w.start)}.` : 'Prazos contados a partir da entrega dos óculos.'}</p>
+    ${w.terms ? `<p>${esc(w.terms)}</p>` : ''}</div>
+    <div class="sign"><div>${esc(currentBrand())}</div><div>${esc(o.clientName || 'Cliente')}</div></div>
+    <script>window.onload=()=>window.print()<\/script></body></html>`);
+  win.document.close();
+  logAuditEvent('print', 'orders', `Recibo da OS #${o.number} impresso`, o.id);
+}
+async function sendReceipt(o) {
+  const c = findClient(o.clientId); if (!c) return;
+  const template = { name: 'Recibo e garantia', body: receiptText(o), links: [], transactional: true };
+  if (integrationOn('whatsapp')) {
+    try {
+      const r = await deliver({ client: c, preferred: 'whatsapp', automation: 'Recibo e garantia', serverAutomation: 'receipt', template, result: 'Recibo enviado' });
+      if (r) { toast(t('Recibo enviado para {nome}.', { nome: c.name })); renderAll(); return; }
+    } catch (err) { showSendError(err); return; }
+  }
+  await sendManualWhatsapp({ client: c, template });
 }
 
 /* ---------- Impressão da OS (via do cliente e da loja) ---------- */
@@ -332,6 +425,9 @@ export function bindOrders() {
     updateFormTotals();
   });
   $('#orderAdvance').addEventListener('click', advance);
+  $('#orderEdit').addEventListener('click', () => openEditOrder(detailOrderId));
+  $('#orderReceipt').addEventListener('click', () => { const o = findOrder(detailOrderId); if (o) printReceipt(o); });
+  $('#orderReceiptWa').addEventListener('click', () => { const o = findOrder(detailOrderId); if (o) sendReceipt(o); });
   $('#orderCancel').addEventListener('click', cancelOrder);
   $('#orderPrint').addEventListener('click', printOrder);
   $('#orderNotify').addEventListener('click', () => { const o = findOrder(detailOrderId); if (o) notifyReady(o); });

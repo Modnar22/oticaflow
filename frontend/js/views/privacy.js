@@ -29,6 +29,11 @@ export function renderPrivacy() {
   const editable = canManage();
   ['#lgpdCnpj', '#lgpdContact', '#lgpdAddress'].forEach((sel) => { $(sel).disabled = !editable; });
   $('#saveLgpdBtn').hidden = !editable;
+  $('#warrantyFrameMonths').value = s.warrantyFrameMonths ?? 12;
+  $('#warrantyLensMonths').value = s.warrantyLensMonths ?? 3;
+  $('#warrantyTerms').value = s.warrantyTerms || '';
+  ['#warrantyFrameMonths', '#warrantyLensMonths', '#warrantyTerms'].forEach((sel) => { $(sel).disabled = !editable; });
+  $('#saveWarrantyBtn').hidden = !editable;
   $('#auditCard').hidden = !canManage();
   loadAudit();
 }
@@ -37,6 +42,13 @@ async function saveLgpd() {
   try { await api.settings.update(patch); } catch (err) { toastError(err); return; }
   toast('Dados da LGPD salvos');
   loadAudit();
+}
+
+async function saveWarranty() {
+  const months = (sel) => Math.min(120, Math.max(0, Math.round(Number($(sel).value) || 0)));
+  const patch = { warrantyFrameMonths: months('#warrantyFrameMonths'), warrantyLensMonths: months('#warrantyLensMonths'), warrantyTerms: $('#warrantyTerms').value.trim() };
+  try { await api.settings.update(patch); } catch (err) { toastError(err); return; }
+  toast('Garantia salva: vale para os próximos recibos.');
 }
 
 function policyHtml() {
@@ -135,6 +147,7 @@ async function exportAudit() {
 export function bindPrivacy() {
   onViewEnter('settings', () => loadAudit());
   $('#saveLgpdBtn').addEventListener('click', saveLgpd);
+  $('#saveWarrantyBtn').addEventListener('click', saveWarranty);
   $('#privacyPolicyBtn').addEventListener('click', openPolicy);
   $('#auditSearch').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => loadAudit(), 300); });
   $('#auditEntity').addEventListener('change', () => loadAudit());

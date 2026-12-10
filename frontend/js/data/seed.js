@@ -6,16 +6,19 @@ import { PRODUCT_CATEGORIES } from '../domain/catalog.js';
 
 export const STORAGE_KEY = 'oticaflow_state_v1';
 export const STATE_VERSION = 3;
-export const OWNED_KEYS = ['clients', 'alerts', 'dispatches', 'purchases', 'spa', 'checkins', 'referrals', 'offers', 'products', 'orders'];
+export const OWNED_KEYS = ['clients', 'alerts', 'dispatches', 'purchases', 'spa', 'checkins', 'referrals', 'offers', 'products', 'orders', 'cash'];
+
+export const DEFAULT_WARRANTY_TERMS = 'A garantia cobre defeitos de fabricação da armação e das lentes nos prazos acima, contados da entrega. Não cobre quebra, riscos, mau uso, quedas, contato com produtos químicos ou calor, nem ajustes feitos fora da ótica. Para usar a garantia, apresente este recibo. Adaptação ao grau: procure a ótica em até 30 dias após a entrega.';
 
 export function defaultUserSettings(overrides = {}) {
   return {
-    automations: { repurchase: true, rx: true, checkin: true, spa: true, referral: true, ready: true },
+    automations: { repurchase: true, rx: true, checkin: true, spa: true, referral: true, ready: true, birthday: true },
     brand: { name: 'ÓticaFlow', logo: '' },
     theme: 'azul',
     lang: 'pt',
     revenuePrevious: 0, sentPrevious: 0, returnPrevious: 0, monthlyLimit: 500,
     lgpdCnpj: '', lgpdContact: '', lgpdAddress: '',
+    warrantyFrameMonths: 12, warrantyLensMonths: 3, warrantyTerms: DEFAULT_WARRANTY_TERMS,
     chartRange: '8 semanas', notifReadSig: '',
     ...overrides
   };
@@ -191,7 +194,7 @@ export function freshState() {
   const fresh = {
     version: STATE_VERSION,
     clients: seedClients(), alerts: seedAlerts(), dispatches: seedDispatches(), purchases: seedPurchases(),
-    spa: spaSeed(), checkins: checkinSeed(), referrals: referralSeed(), orders: [],
+    spa: spaSeed(), checkins: checkinSeed(), referrals: referralSeed(), orders: [], cash: [],
     integrations: { whatsapp: false, google: false, payments: false },
     products: seedProducts(), offers: clone(OFFER_SEED), users: clone(USER_SEED),
     currentUserId: 'u1', onboarded: false, customTemplates: [],

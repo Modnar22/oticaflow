@@ -21,26 +21,42 @@ AUTOMATIONS: list[dict] = [
     {"id": "spa", "title": "Spa dos Óculos", "desc": "Convida para limpeza ultrassônica, ajuste e troca de plaquetas grátis.", "icon": "i-sparkles", "tone": "green", "trigger": "A cada 4 ou 6 meses", "steps": ["4–6 meses", "Convite", "Visita à loja", "Oportunidade de venda"], "result": ""},
     {"id": "referral", "title": "Gatilho de indicação", "desc": "Após elogio, dispara avaliação no Google e cupom para indicar alguém.", "icon": "i-gift", "tone": "violet", "trigger": "Após resposta positiva", "steps": ["Check-in positivo", "Google Review", "Cupom", "Novo cliente"], "result": ""},
     {"id": "ready", "title": "Óculos prontos", "desc": "Avisa o cliente pelo WhatsApp assim que a ordem de serviço fica pronta para retirada.", "icon": "i-check-circle", "tone": "green", "trigger": "Venda muda para \"pronto\"", "steps": ["Laboratório", "Montagem", "Pronto", "Aviso no WhatsApp"], "result": "", "transactional": True},
+    {"id": "birthday", "title": "Aniversário", "desc": "Manda os parabéns no dia do aniversário, com um mimo para usar na ótica.", "icon": "i-gift", "tone": "violet", "trigger": "No dia do aniversário", "steps": ["Aniversário", "Parabéns no WhatsApp", "Cupom", "Visita à loja"], "result": ""},
 ]
 AUTOMATION_IDS = {a["id"] for a in AUTOMATIONS}
+# Mensagens de serviço avulsas (não são automações que se ligam/desligam).
+SERVICE_MESSAGES = {"receipt": "Recibo e garantia"}
 # aliases usados pelos templates/disparos do front
 AUTOMATION_ALIASES = {
     "reposicao": "repurchase", "renovacao": "rx", "indicacao": "referral",
     "reposição de lentes": "repurchase", "renovação de receita": "rx", "check-in 7 dias": "checkin",
     "check-in de adaptação": "checkin", "spa dos óculos": "spa", "indicação + google": "referral",
     "gatilho de indicação": "referral", "óculos prontos": "ready", "aviso de óculos pronto": "ready",
+    "aniversário": "birthday", "aniversario": "birthday", "feliz aniversário": "birthday",
+    "recibo": "receipt", "recibo e garantia": "receipt",
 }
 # Mensagens de serviço (ex.: óculos prontos) não são marketing: saem mesmo para quem pediu SAIR.
-TRANSACTIONAL_AUTOMATIONS = {a["id"] for a in AUTOMATIONS if a.get("transactional")}
+TRANSACTIONAL_AUTOMATIONS = {a["id"] for a in AUTOMATIONS if a.get("transactional")} | set(SERVICE_MESSAGES)
 
 
 def automation_id(value: str | None) -> str | None:
     if not value:
         return None
     v = value.strip()
-    if v in AUTOMATION_IDS:
+    if v in AUTOMATION_IDS or v in SERVICE_MESSAGES:
         return v
     return AUTOMATION_ALIASES.get(v.lower())
+
+
+def automation_title(aid: str) -> str:
+    if aid in SERVICE_MESSAGES:
+        return SERVICE_MESSAGES[aid]
+    return next((a["title"] for a in AUTOMATIONS if a["id"] == aid), aid)
+
+
+def automation_paused(conn: sqlite3.Connection, user_id: str, aid: str | None) -> bool:
+    """Só automações de verdade podem estar pausadas (mensagens de serviço sempre saem)."""
+    return bool(aid) and aid in AUTOMATION_IDS and not automation_states(conn, user_id)[aid]
 
 
 def automation_states(conn: sqlite3.Connection, user_id: str) -> dict[str, bool]:
@@ -51,7 +67,13 @@ def automation_states(conn: sqlite3.Connection, user_id: str) -> dict[str, bool]
 
 
 # ---------------------------------------------------------------- configurações
-SHOP_DEFAULTS = {"monthlyLimit": 500, "lgpdCnpj": "", "lgpdContact": "", "lgpdAddress": ""}
+DEFAULT_WARRANTY_TERMS = (
+    "A garantia cobre defeitos de fabricação da armação e das lentes nos prazos acima, contados da entrega. "
+    "Não cobre quebra, riscos, mau uso, quedas, contato com produtos químicos ou calor, nem ajustes feitos fora da ótica. "
+    "Para usar a garantia, apresente este recibo. Adaptação ao grau: procure a ótica em até 30 dias após a entrega."
+)
+SHOP_DEFAULTS = {"monthlyLimit": 500, "lgpdCnpj": "", "lgpdContact": "", "lgpdAddress": "",
+                 "warrantyFrameMonths": 12, "warrantyLensMonths": 3, "warrantyTerms": DEFAULT_WARRANTY_TERMS}
 USER_DEFAULTS = {"sentBaseline": 0, "revenuePrevious": 0, "sentPrevious": 0, "returnPrevious": 0, "chartRange": "8 semanas", "notifReadSig": "", "theme": "azul", "lang": "pt"}
 
 

@@ -9,13 +9,14 @@ import sqlite3
 from typing import Optional
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request
+from fastapi.exceptions import RequestValidationError
 from pydantic import ValidationError
 
 from .. import audit, db
 from ..schemas import (ENTITY_MODELS, ENTITY_PATCH_MODELS, AutomationPatch, ClientIn, SettingsPatch, UserCreate,
                        UserUpdate)
 from ..security import Ctx, admin_ctx, current_ctx, get_db, hash_password
-from ..services import (AUTOMATIONS, AUTOMATION_IDS, TRANSACTIONAL_AUTOMATIONS, automation_id, client_opted_out, get_client, automation_states, emit_event, get_entity,
+from ..services import (AUTOMATIONS, AUTOMATION_IDS, TRANSACTIONAL_AUTOMATIONS, automation_id, automation_paused, automation_title, client_opted_out, get_client, automation_states, emit_event, get_entity,
                         get_settings, insert_entity, month_dispatch_count, row_to_entity, save_settings,
                         update_entity)
 
@@ -74,15 +75,152 @@ def _prepare_order(conn: sqlite3.Connection, ctx: Ctx, data: dict, before: dict 
         last = conn.execute("SELECT MAX(CAST(json_extract(data, '$.number') AS INTEGER)) FROM orders WHERE shop_id = ?",
                             (ctx.shop_id,)).fetchone()[0]
         data["number"] = (last or 0) + 1
+        data["purchaseId"] = None
         data["statusHistory"] = [{"status": data["status"], "at": db.now_iso(), "by": _user_label(conn, ctx.user_id)}]
         return
     if before.get("status") == "cancelado":
         raise HTTPException(409, "Venda cancelada não pode ser alterada.")
+    if data["clientId"] != before.get("clientId"):
+        raise HTTPException(409, "O cliente de uma venda não pode ser trocado. Cancele e lance uma nova venda.")
+    old_pays = before.get("payments") or []
+    if [_pay_key(p) for p in data["payments"][:len(old_pays)]] != [_pay_key(p) for p in old_pays]:
+        raise HTTPException(409, "Pagamentos já lançados não podem ser alterados ou removidos (eles entram no caixa).")
     data["number"] = before.get("number", 0)
+    data["purchaseId"] = before.get("purchaseId")
     history = list(before.get("statusHistory") or [])
     if data["status"] != before.get("status"):
         history.append({"status": data["status"], "at": db.now_iso(), "by": _user_label(conn, ctx.user_id)})
     data["statusHistory"] = history
+
+
+def _pay_key(p: dict) -> tuple:
+    return (p.get("method"), round(float(p.get("amount") or 0), 2), p.get("date"), int(p.get("installments") or 1))
+
+
+def _qty_by_product(order: dict | None) -> dict[str, int]:
+    """Quantidade reservada do estoque por produto (venda cancelada não reserva nada)."""
+    out: dict[str, int] = {}
+    if not order or order.get("status") == "cancelado":
+        return out
+    for item in order.get("items") or []:
+        if item.get("productId"):
+            out[item["productId"]] = out.get(item["productId"], 0) + int(item.get("qty") or 1)
+    return out
+
+
+def _apply_order_effects(conn: sqlite3.Connection, ctx: Ctx, data: dict, before: dict | None) -> None:
+    """Tudo o que a venda movimenta, na mesma transação: estoque, compra (receita) e cadastro do cliente.
+    Se qualquer passo falhar, nada é gravado."""
+    today = db.now_iso()[:10]
+    who = data.get("clientName", "")
+    old_q, new_q = _qty_by_product(before), _qty_by_product(data)
+    if before is None:
+        reason = f"Venda OS #{data['number']}"
+    elif data["status"] == "cancelado":
+        reason = f"Cancelamento OS #{data['number']}"
+    else:
+        reason = f"Ajuste da OS #{data['number']}"
+    for pid in sorted(set(old_q) | set(new_q)):
+        delta = new_q.get(pid, 0) - old_q.get(pid, 0)
+        if not delta:
+            continue
+        row = conn.execute("SELECT * FROM products WHERE id = ? AND shop_id = ?", (pid, ctx.shop_id)).fetchone()
+        if not row:
+            continue
+        prod = db.loads(row["data"])
+        stock = max(0, int(prod.get("stock") or 0) - delta)
+        movement = {"id": "m" + db.new_id()[:12], "type": "saida" if delta > 0 else "entrada", "qty": abs(delta),
+                    "date": today, "reason": reason, "clientId": data["clientId"], "clientName": who}
+        after = update_entity(conn, "products", row, {"stock": stock, "movements": [movement, *(prod.get("movements") or [])]})
+        audit.record_entity(conn, ctx.shop_id, ctx.user_id, "update", "products", pid, before=prod, after=after,
+                            summary=f'Estoque de "{prod.get("name", "")}": {prod.get("stock", 0)} → {stock} ({reason})')
+
+    # compra vinculada: é ela que alimenta receita, relatórios e "receita recuperada"
+    pid_main = next((i.get("productId") for i in data["items"] if i.get("productId")), None)
+    desc = f"OS #{data['number']} — " + ", ".join(i["description"] for i in data["items"])
+    purchase = {"clientId": data["clientId"], "productId": pid_main, "amount": data["total"], "date": data["date"],
+                "description": desc[:80], "source": data.get("source") or "other"}
+    prow = conn.execute("SELECT * FROM purchases WHERE id = ? AND shop_id = ?",
+                        (data.get("purchaseId") or "", ctx.shop_id)).fetchone()
+    if data["status"] == "cancelado":
+        if prow:
+            conn.execute("DELETE FROM purchases WHERE id = ?", (prow["id"],))
+        data["purchaseId"] = None
+    elif prow:
+        update_entity(conn, "purchases", prow, purchase)
+    else:
+        data["purchaseId"] = insert_entity(conn, "purchases", ctx.shop_id, ctx.user_id, purchase)["id"]
+
+    # cadastro do cliente: última compra (alimenta as automações) e data de entrega
+    crow = conn.execute("SELECT * FROM clients WHERE id = ? AND shop_id = ?", (data["clientId"], ctx.shop_id)).fetchone()
+    if not crow:
+        return
+    client = db.loads(crow["data"])
+    patch: dict = {}
+    if before is None:
+        main = next((i for i in data["items"] if i.get("kind") == "armacao" and i.get("productId")), None) \
+            or next((i for i in data["items"] if i.get("productId")), None) or data["items"][0]
+        prow2 = conn.execute("SELECT data FROM products WHERE id = ? AND shop_id = ?",
+                             (main.get("productId") or "", ctx.shop_id)).fetchone()
+        prod = db.loads(prow2["data"]) if prow2 else {}
+        patch = {"product": prod.get("name") or main["description"], "productId": main.get("productId") or client.get("productId"),
+                 "purchaseDate": data["date"], "returned": True}
+        if prod.get("category") in ("Lentes de contato", "Óculos de grau", "Óculos de sol"):
+            patch["type"] = prod["category"]
+    elif data["status"] == "entregue" and before.get("status") != "entregue":
+        patch = {"deliveryDate": today}
+    if patch:
+        after = update_entity(conn, "clients", crow, patch)
+        audit.record_entity(conn, ctx.shop_id, ctx.user_id, "update", "clients", crow["id"], before=client, after=after)
+
+
+# ---------------------------------------------------------------- caixa do dia
+def _cash_summary(conn: sqlite3.Connection, shop_id: str, day: str) -> tuple[dict[str, float], int]:
+    """Recebimentos do dia por forma de pagamento (vendas canceladas não contam)."""
+    summary: dict[str, float] = {}
+    orders = set()
+    for row in conn.execute("SELECT id, data FROM orders WHERE shop_id = ?", (shop_id,)):
+        order = db.loads(row["data"])
+        if order.get("status") == "cancelado":
+            continue
+        for p in order.get("payments") or []:
+            if p.get("date") == day:
+                summary[p["method"]] = round(summary.get(p["method"], 0) + float(p["amount"]), 2)
+                orders.add(row["id"])
+    return summary, len(orders)
+
+
+def _prepare_cash(conn: sqlite3.Connection, ctx: Ctx, data: dict, before: dict | None) -> None:
+    who, now = _user_label(conn, ctx.user_id), db.now_iso()
+    if before is None:
+        other = conn.execute("SELECT json_extract(data, '$.date') AS d FROM cash WHERE shop_id = ? AND"
+                             " (json_extract(data, '$.status') = 'aberto' OR json_extract(data, '$.date') = ?)",
+                             (ctx.shop_id, data["date"])).fetchone()
+        if other:
+            raise HTTPException(409, f"Já existe um caixa para {other['d']}. Feche o caixa aberto antes de abrir outro"
+                                     " (um caixa por dia).")
+        data.update(status="aberto", openedAt=now, openedBy=who, movements=[], countedCash=None, closedAt="", closedBy="")
+    else:
+        if before.get("status") == "fechado":
+            raise HTTPException(409, "Caixa fechado não pode ser alterado.")
+        data["date"], data["openedAt"], data["openedBy"] = before["date"], before["openedAt"], before["openedBy"]
+        old = before.get("movements") or []
+        key = lambda m: (m.get("type"), round(float(m.get("amount") or 0), 2), m.get("note") or "")  # noqa: E731
+        if [key(m) for m in data["movements"][:len(old)]] != [key(m) for m in old]:
+            raise HTTPException(409, "Sangrias e suprimentos já lançados não podem ser alterados.")
+        data["movements"] = old + [{**m, "at": now, "by": who} for m in data["movements"][len(old):]]
+    summary, count = _cash_summary(conn, ctx.shop_id, data["date"])
+    moves = data["movements"]
+    sangria = sum(float(m["amount"]) for m in moves if m["type"] == "sangria")
+    suprimento = sum(float(m["amount"]) for m in moves if m["type"] == "suprimento")
+    data["summary"], data["salesCount"] = summary, count
+    data["expectedCash"] = round(float(data["openingAmount"]) + summary.get("dinheiro", 0) + suprimento - sangria, 2)
+    if data["status"] == "fechado":
+        if data.get("countedCash") is None:
+            raise HTTPException(422, "Informe o dinheiro contado na gaveta para fechar o caixa.")
+        data.update(closedAt=now, closedBy=who, difference=round(float(data["countedCash"]) - data["expectedCash"], 2))
+    else:
+        data.update(countedCash=None, difference=0, closedAt="", closedBy="")
 
 
 MANUAL_PROVIDER = "wa.me"
@@ -95,9 +233,8 @@ def _check_manual_dispatch(conn: sqlite3.Connection, ctx: Ctx, data: dict) -> No
     if client_opted_out(client) and aid not in TRANSACTIONAL_AUTOMATIONS:
         raise HTTPException(409, f"{client['name']} pediu para não receber mensagens (LGPD). Só avisos de serviço,"
                                  " como óculos prontos, podem ser enviados.")
-    if aid and not automation_states(conn, ctx.user_id)[aid]:
-        title = next(a["title"] for a in AUTOMATIONS if a["id"] == aid)
-        raise HTTPException(409, f"A automação '{title}' está pausada. Ative-a para enviar esta mensagem.")
+    if automation_paused(conn, ctx.user_id, aid):
+        raise HTTPException(409, f"A automação '{automation_title(aid)}' está pausada. Ative-a para enviar esta mensagem.")
     limit = get_settings(conn, ctx.shop_id, ctx.user_id).get("monthlyLimit") or 0
     if limit and month_dispatch_count(conn, ctx.shop_id) >= limit:
         raise HTTPException(409, f"Limite mensal de {limit} disparos atingido. Aumente o limite em Configurações.")
@@ -134,6 +271,9 @@ def make_entity_routes(table: str) -> None:
         with db.tx(conn):
             if table == "orders":
                 _prepare_order(conn, ctx, data, None)
+                _apply_order_effects(conn, ctx, data, None)
+            if table == "cash":
+                _prepare_cash(conn, ctx, data, None)
             item = insert_entity(conn, table, ctx.shop_id, ctx.user_id, data)
             audit.record_entity(conn, ctx.shop_id, ctx.user_id, "create", table, item["id"], after=item)
         if table in CREATE_EVENTS:
@@ -150,12 +290,18 @@ def make_entity_routes(table: str) -> None:
         _check_client(conn, ctx.shop_id, patch)
         before = db.loads(row["data"])
         # revalida o registro completo (regras entre campos, ex.: spa.date -> day)
-        merged = Model.model_validate({**before, **patch}).model_dump()
+        try:
+            merged = Model.model_validate({**before, **patch}).model_dump()
+        except ValidationError as exc:
+            raise RequestValidationError(exc.errors()) from None
         if table == "clients":
             _check_cpf_unique(conn, ctx.shop_id, merged.get("cpf", ""), item_id)
         with db.tx(conn):
             if table == "orders":
                 _prepare_order(conn, ctx, merged, before)
+                _apply_order_effects(conn, ctx, merged, before)
+            if table == "cash":
+                _prepare_cash(conn, ctx, merged, before)
             item = update_entity(conn, table, row, merged)
             audit.record_entity(conn, ctx.shop_id, ctx.user_id, "update", table, item_id, before=before, after=item)
         return item
@@ -164,6 +310,12 @@ def make_entity_routes(table: str) -> None:
         row = get_entity(conn, table, ctx.shop_id, item_id)
         if table == "orders":
             raise HTTPException(409, "Vendas não são excluídas: use \"Cancelar venda\" para manter o histórico.")
+        if table == "cash":
+            raise HTTPException(409, "O caixa não é excluído: ele fica no histórico.")
+        if table == "purchases" and conn.execute(
+                "SELECT 1 FROM orders WHERE shop_id = ? AND json_extract(data, '$.purchaseId') = ?",
+                (ctx.shop_id, item_id)).fetchone():
+            raise HTTPException(409, "Esta compra pertence a uma venda: cancele a venda em Vendas.")
         if table == "clients" and conn.execute("SELECT 1 FROM orders WHERE shop_id = ? AND client_id = ?",
                                                (ctx.shop_id, item_id)).fetchone():
             raise HTTPException(409, "Este cliente tem vendas registradas e não pode ser excluído.")
@@ -369,7 +521,8 @@ def read_settings(ctx: Ctx = Depends(current_ctx), conn: sqlite3.Connection = De
 @router.patch("/settings", tags=["settings"])
 def patch_settings(body: SettingsPatch, ctx: Ctx = Depends(current_ctx), conn: sqlite3.Connection = Depends(get_db)) -> dict:
     patch = body.model_dump(exclude_unset=True, exclude_none=True)
-    shop_keys = {"monthlyLimit", "lgpdCnpj", "lgpdContact", "lgpdAddress"}
+    shop_keys = {"monthlyLimit", "lgpdCnpj", "lgpdContact", "lgpdAddress", "warrantyFrameMonths", "warrantyLensMonths",
+                 "warrantyTerms"}
     if (patch.get("brand") or shop_keys & set(patch)) and ctx.access not in ("admin", "gerente"):
         raise HTTPException(403, "Apenas administradores ou gerentes alteram marca, limite mensal e dados da LGPD.")
     before = get_settings(conn, ctx.shop_id, ctx.user_id)

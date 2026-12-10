@@ -12,7 +12,7 @@ from starlette.concurrency import run_in_threadpool
 from .. import audit, db, providers
 from ..schemas import PaymentLinkIn, SendIn
 from ..security import Ctx, current_ctx, get_db
-from ..services import (AUTOMATIONS, TRANSACTIONAL_AUTOMATIONS, automation_id, client_opted_out, automation_states, base_url, connected_integration, emit_event,
+from ..services import (AUTOMATIONS, TRANSACTIONAL_AUTOMATIONS, automation_id, automation_paused, automation_title, client_opted_out, automation_states, base_url, connected_integration, emit_event,
                         get_client, get_settings, insert_entity, money_label, month_dispatch_count)
 from .webhooks import record_payment
 
@@ -36,9 +36,8 @@ async def send_message(body: SendIn, request: Request, ctx: Ctx = Depends(curren
     if client_opted_out(client) and aid not in TRANSACTIONAL_AUTOMATIONS:
         raise HTTPException(409, f"{client['name']} pediu para não receber mensagens (LGPD). Só avisos de serviço,"
                                  " como óculos prontos, podem ser enviados.")
-    if aid and not automation_states(conn, ctx.user_id)[aid]:
-        title = next(a["title"] for a in AUTOMATIONS if a["id"] == aid)
-        raise HTTPException(409, f"A automação '{title}' está pausada. Ative-a para enviar esta mensagem.")
+    if automation_paused(conn, ctx.user_id, aid):
+        raise HTTPException(409, f"A automação '{automation_title(aid)}' está pausada. Ative-a para enviar esta mensagem.")
     limit = get_settings(conn, ctx.shop_id, ctx.user_id).get("monthlyLimit") or 0
     if limit and month_dispatch_count(conn, ctx.shop_id) >= limit:
         raise HTTPException(409, f"Limite mensal de {limit} disparos atingido. Aumente o limite em Configurações.")
@@ -55,7 +54,7 @@ async def send_message(body: SendIn, request: Request, ctx: Ctx = Depends(curren
         raise HTTPException(502, f"Falha ao enviar pelo {label}: {exc}")
     automation_name = body.automation or body.templateName or "Mensagem manual"
     if aid:
-        automation_name = next(a["title"] for a in AUTOMATIONS if a["id"] == aid)
+        automation_name = automation_title(aid)
     dispatch = insert_entity(conn, "dispatches", ctx.shop_id, ctx.user_id, {
         "client": client["name"] if client else to, "clientId": client["id"] if client else None,
         "automation": automation_name, "channel": label, "when": "agora", "result": "Enviado • aguardando resposta",

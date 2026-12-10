@@ -51,9 +51,10 @@ Legenda: `[x]` feito · `[ ]` a fazer · ⏸️ adiado (motivo ao lado)
   - [x] Impressão da ordem de serviço
 - [x] Aviso **"seus óculos estão prontos"** pelo WhatsApp quando a venda passa para "pronto"
 - [ ] Receita estruturada (graus de cada olho, adição, DNP, altura, médico, validade)
-- [ ] Edição dos itens de uma venda já criada (hoje: cancelar e lançar de novo)
-- [ ] Recibo e termo de garantia em PDF
-- [ ] Caixa diário (abertura, fechamento, retiradas, resumo por forma de pagamento)
+- [x] Venda gravada de uma vez no servidor (estoque, receita e cliente na mesma transação)
+- [x] Edição dos itens de uma venda já criada (estoque e receita ajustados pela diferença)
+- [x] Recibo e termo de garantia para imprimir (ou salvar em PDF) e enviar pelo WhatsApp
+- [x] Caixa diário (abertura, fechamento conferido, sangria/suprimento, resumo por forma de pagamento)
 - [ ] Cadastro rápido no balcão (só nome e telefone, completar depois)
 
 ## Etapa 2 — Financeiro e fiscal
@@ -72,7 +73,7 @@ Legenda: `[x]` feito · `[ ]` a fazer · ⏸️ adiado (motivo ao lado)
 
 ## Diferenciais (ao longo das etapas)
 
-- [ ] Automação de aniversário (usa a data de nascimento)
+- [x] Automação de aniversário (usa a data de nascimento; aniversariantes da semana no painel)
 - [ ] Aviso de garantia vencendo e revisão anual da armação
 - [ ] Cobrança de parcela atrasada pelo WhatsApp
 - [ ] Painel "R$ X recuperados pelo ÓticaFlow"

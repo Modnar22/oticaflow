@@ -4,11 +4,12 @@ import { toast } from '../ui/toast.js';
 import { loadState } from './migrate.js';
 import { OWNED_KEYS, STORAGE_KEY, defaultUserSettings, normalizeProduct } from './seed.js';
 import { setState, state } from './state.js';
-import { prepareLocalOrder } from '../domain/orders.js';
+import { prepareLocalCash } from '../domain/cash.js';
+import { applyLocalOrderEffects, prepareLocalOrder } from '../domain/orders.js';
 
 const userName = () => (state.users || []).find((u) => u.id === state.currentUserId)?.name || '';
 
-const PREFIX = { clients: 'c', products: 'p-', dispatches: 'd', alerts: 'a', checkins: 'k', referrals: 'r', offers: 'o', spa: 's', templates: 't', purchases: 'b', orders: 'os' };
+const PREFIX = { clients: 'c', products: 'p-', dispatches: 'd', alerts: 'a', checkins: 'k', referrals: 'r', offers: 'o', spa: 's', templates: 't', purchases: 'b', orders: 'os', cash: 'cx' };
 const KEY = { templates: 'customTemplates' };
 const notAvailable = () => Promise.reject(new Error('Disponível apenas com o servidor do ÓticaFlow.'));
 
@@ -38,12 +39,18 @@ export const localStore = {
   async get(name, id) { return (state[KEY[name] || name] || []).find((x) => x.id === id) || null; },
   async create(name, data) {
     const base = { id: uid(PREFIX[name] || ''), ...(name === 'templates' ? {} : { ownerUserId: state.currentUserId }), ...data };
-    if (name === 'orders') return prepareLocalOrder(base, null, userName());
+    if (name === 'orders') { const o = prepareLocalOrder(base, null, userName()); applyLocalOrderEffects(o, null); return o; }
+    if (name === 'cash') return prepareLocalCash(base, null, userName());
     return name === 'products' ? normalizeProduct(base, state.currentUserId) : base;
   },
-  async update(name, id, patch, current) { return name === 'orders' ? prepareLocalOrder(patch, current, userName()) : { ...current, ...patch }; },
+  async update(name, id, patch, current) {
+    if (name === 'orders') { const o = prepareLocalOrder(patch, current, userName()); applyLocalOrderEffects(o, current); return o; }
+    if (name === 'cash') return prepareLocalCash(patch, current, userName());
+    return { ...current, ...patch };
+  },
   async remove(name) {
     if (name === 'orders') throw Object.assign(new Error('Vendas não são excluídas: use "Cancelar venda" para manter o histórico.'), { status: 409 });
+    if (name === 'cash') throw Object.assign(new Error('O caixa não é excluído: ele fica no histórico.'), { status: 409 });
     return true;
   },
   async updateSettings(patch) { return Object.assign(settingsOf(state.currentUserId), patch); },

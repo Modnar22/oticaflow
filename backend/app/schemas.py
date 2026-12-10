@@ -338,6 +338,32 @@ class OrderIn(Base):
         return self
 
 
+class CashMovement(Base):
+    type: Annotated[Literal["sangria", "suprimento"], BeforeValidator(_lower)]
+    amount: Annotated[float, Field(gt=0, le=10_000_000)]
+    note: Text = ""
+    at: Text = ""
+    by: Text = ""
+
+
+class CashIn(Base):
+    """Caixa do dia. Resumo, saldo esperado e diferença são sempre calculados pelo servidor."""
+    date: IsoDate = Field(default_factory=_today)
+    status: Annotated[Literal["aberto", "fechado"], BeforeValidator(_lower)] = "aberto"
+    openingAmount: Money = 0
+    openedAt: Text = ""
+    openedBy: Text = ""
+    movements: list[CashMovement] = Field(default_factory=list, max_length=500)
+    countedCash: Optional[Money] = None
+    expectedCash: float = 0
+    difference: float = 0
+    summary: dict[str, float] = Field(default_factory=dict)
+    salesCount: int = 0
+    closedAt: Text = ""
+    closedBy: Text = ""
+    notes: Text = ""
+
+
 class TemplateLink(Base):
     label: Text
     url: Text
@@ -364,6 +390,7 @@ ENTITY_MODELS: dict[str, type[Base]] = {
     "templates": TemplateIn,
     "purchases": PurchaseIn,
     "orders": OrderIn,
+    "cash": CashIn,
 }
 
 
@@ -439,6 +466,10 @@ class SettingsPatch(Base):
     lgpdCnpj: Optional[Annotated[str, Field(max_length=20)]] = None
     lgpdContact: Optional[Annotated[str, Field(max_length=200)]] = None
     lgpdAddress: Optional[Annotated[str, Field(max_length=300)]] = None
+    # recibo e termo de garantia
+    warrantyFrameMonths: Optional[Annotated[int, Field(ge=0, le=120)]] = None
+    warrantyLensMonths: Optional[Annotated[int, Field(ge=0, le=120)]] = None
+    warrantyTerms: Optional[Annotated[str, Field(max_length=3000)]] = None
 
 
 class AutomationPatch(Base):

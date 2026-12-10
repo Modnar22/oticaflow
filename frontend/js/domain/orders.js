@@ -1,5 +1,8 @@
 /* Regras das vendas / ordens de serviço que o modo demo aplica sozinho (no servidor, o backend aplica as mesmas). */
+import { todayIso } from '../core/dates.js';
+import { uid } from '../core/ids.js';
 import { state } from '../data/state.js';
+import { makeMovement } from './stock.js';
 
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 
@@ -32,13 +35,59 @@ export function prepareLocalOrder(data, before, userName) {
   if (client) out.clientName = client.name;
   const at = new Date().toISOString();
   if (!before) {
+    out.purchaseId = null;
     out.number = Math.max(0, ...(state.orders || []).map((o) => Number(o.number) || 0)) + 1;
     out.status = out.status || 'aguardando';
     out.statusHistory = [{ status: out.status, at, by: userName || '' }];
   } else {
+    if (out.clientId !== before.clientId) throw Object.assign(new Error('O cliente de uma venda não pode ser trocado. Cancele e lance uma nova venda.'), { status: 409 });
     out.number = before.number;
+    out.purchaseId = before.purchaseId;
     out.statusHistory = [...(before.statusHistory || [])];
     if (out.status !== before.status) out.statusHistory.push({ status: out.status, at, by: userName || '' });
   }
   return out;
+}
+
+/* ---------- Efeitos da venda no modo demo (no servidor, o backend faz o mesmo numa transação) ---------- */
+function qtyByProduct(o) {
+  const out = {};
+  if (!o || o.status === 'cancelado') return out;
+  (o.items || []).forEach((i) => { if (i.productId) out[i.productId] = (out[i.productId] || 0) + (Number(i.qty) || 1); });
+  return out;
+}
+export function applyLocalOrderEffects(order, before) {
+  const today = todayIso();
+  const reason = !before ? `Venda OS #${order.number}` : order.status === 'cancelado' ? `Cancelamento OS #${order.number}` : `Ajuste da OS #${order.number}`;
+  const oldQ = qtyByProduct(before), newQ = qtyByProduct(order);
+  new Set([...Object.keys(oldQ), ...Object.keys(newQ)]).forEach((pid) => {
+    const delta = (newQ[pid] || 0) - (oldQ[pid] || 0);
+    const p = (state.products || []).find((x) => x.id === pid);
+    if (!delta || !p) return;
+    p.stock = Math.max(0, (Number(p.stock) || 0) - delta);
+    p.movements = [makeMovement({ type: delta > 0 ? 'saida' : 'entrada', qty: Math.abs(delta), reason, date: today, clientId: order.clientId, clientName: order.clientName }), ...(p.movements || [])];
+  });
+  state.purchases = state.purchases || [];
+  const purchase = state.purchases.find((p) => p.id === order.purchaseId);
+  const data = {
+    clientId: order.clientId, productId: (order.items.find((i) => i.productId) || {}).productId || null, amount: order.total, date: order.date,
+    description: `OS #${order.number} — ${order.items.map((i) => i.description).join(', ')}`.slice(0, 80), source: order.source || 'other'
+  };
+  if (order.status === 'cancelado') {
+    state.purchases = state.purchases.filter((p) => p.id !== order.purchaseId);
+    order.purchaseId = null;
+  } else if (purchase) Object.assign(purchase, data);
+  else {
+    const rec = { id: uid('b'), ownerUserId: state.currentUserId, ...data };
+    state.purchases.unshift(rec);
+    order.purchaseId = rec.id;
+  }
+  const c = (state.clients || []).find((x) => x.id === order.clientId);
+  if (!c) return;
+  if (!before) {
+    const main = order.items.find((i) => i.kind === 'armacao' && i.productId) || order.items.find((i) => i.productId) || order.items[0];
+    const prod = (state.products || []).find((p) => p.id === main?.productId);
+    Object.assign(c, { product: prod?.name || main?.description || c.product, productId: prod?.id || c.productId || null, purchaseDate: order.date, returned: true });
+    if (['Lentes de contato', 'Óculos de grau', 'Óculos de sol'].includes(prod?.category)) c.type = prod.category;
+  } else if (order.status === 'entregue' && before.status !== 'entregue') c.deliveryDate = today;
 }

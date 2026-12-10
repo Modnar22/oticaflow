@@ -5,7 +5,8 @@ export const AUTOMATION_DEFS = [
   { id: 'checkin', title: 'Check-in de adaptação', desc: 'Pergunta como foi a adaptação ao novo grau 7 dias após a entrega.', icon: 'i-alert', tone: 'red', trigger: '7 dias após a entrega', steps: ['Entrega', 'Pergunta', 'Resposta', 'Alerta ou indicação'] },
   { id: 'spa', title: 'Spa dos Óculos', desc: 'Convida para limpeza ultrassônica, ajuste e troca de plaquetas grátis.', icon: 'i-sparkles', tone: 'green', trigger: '4 a 6 meses após a compra', steps: ['4–6 meses', 'Convite', 'Visita à loja', 'Oportunidade de venda'] },
   { id: 'referral', title: 'Gatilho de indicação', desc: 'Após elogio, envia o link de avaliação no Google e o cupom para indicar alguém.', icon: 'i-gift', tone: 'violet', trigger: 'Após resposta positiva', steps: ['Check-in positivo', 'Google Review', 'Cupom', 'Novo cliente'] },
-  { id: 'ready', title: 'Óculos prontos', desc: 'Avisa o cliente pelo WhatsApp assim que a ordem de serviço fica pronta para retirada.', icon: 'i-check-circle', tone: 'green', trigger: 'Venda muda para "pronto"', steps: ['Laboratório', 'Montagem', 'Pronto', 'Aviso no WhatsApp'], transactional: true }
+  { id: 'ready', title: 'Óculos prontos', desc: 'Avisa o cliente pelo WhatsApp assim que a ordem de serviço fica pronta para retirada.', icon: 'i-check-circle', tone: 'green', trigger: 'Venda muda para "pronto"', steps: ['Laboratório', 'Montagem', 'Pronto', 'Aviso no WhatsApp'], transactional: true },
+  { id: 'birthday', title: 'Aniversário', desc: 'Manda os parabéns no dia do aniversário, com um mimo para usar na ótica.', icon: 'i-gift', tone: 'violet', trigger: 'No dia do aniversário', steps: ['Aniversário', 'Parabéns no WhatsApp', 'Cupom', 'Visita à loja'] }
 ];
 
 export const SEED_TEMPLATES = [
@@ -14,11 +15,12 @@ export const SEED_TEMPLATES = [
   { id: 'checkin', name: 'Check-in de 7 dias', automation: 'checkin', channel: 'whatsapp', body: 'Oi, {{nome}}! Já se passaram 7 dias desde que você retirou seu {{produto}}.\n\nComo está se adaptando ao novo grau? Responda com 😊 se estiver ótimo ou 😕 se algo incomodou —nós queremos saber antes de qualquer coisa.', links: [{ label: 'Falar com a ótica', url: 'oticaflow.com/r/atendimento' }] },
   { id: 'spa', name: 'Convite Spa dos Óculos', automation: 'spa', channel: 'whatsapp', body: 'Oi, {{nome}}! Que tal um Spa dos Óculos? ✨\n\nLimpeza ultrassônica, ajuste de hastes e plaquetas novas — por nossa conta. Reserve seu horário:', links: [{ label: 'Agendar meu Spa grátis', url: 'oticaflow.com/r/spa' }] },
   { id: 'referral', name: 'Indicação + Google', automation: 'indicacao', channel: 'whatsapp', body: '{{nome}}, que bom que você gostou! ⭐\n\nAvalie a Ótica Flow no Google e presenteie um amigo com R$ 80 OFF na primeira compra dele.', links: [{ label: 'Avaliar no Google', url: 'oticaflow.com/r/google', kind: 'google' }, { label: 'Pegar meu cupom', url: 'oticaflow.com/r/cupom' }] },
-  { id: 'ready', name: 'Óculos prontos', automation: 'ready', channel: 'whatsapp', body: 'Olá, {{nome}}! Boa notícia: seus óculos estão prontos para retirada na Ótica Flow 🎉\n\nOrdem de serviço nº {{os}}.{{saldo}}\n\nTe esperamos!', links: [], transactional: true }
+  { id: 'ready', name: 'Óculos prontos', automation: 'ready', channel: 'whatsapp', body: 'Olá, {{nome}}! Boa notícia: seus óculos estão prontos para retirada na Ótica Flow 🎉\n\nOrdem de serviço nº {{os}}.{{saldo}}\n\nTe esperamos!', links: [], transactional: true },
+  { id: 'birthday', name: 'Feliz aniversário', automation: 'aniversario', channel: 'whatsapp', body: 'Feliz aniversário, {{nome}}! 🎂\n\nA equipe da Ótica Flow deseja um dia incrível. Para comemorar, você tem 10% de desconto em óculos de sol ou de grau até o fim do mês. É só mostrar esta mensagem na loja.', links: [] }
 ];
 
-export const AUTOMATION_BY_TEMPLATE = { reposicao: 'repurchase', renovacao: 'rx', checkin: 'checkin', spa: 'spa', indicacao: 'referral', ready: 'ready' };
-export const AUTOMATION_KEYWORDS = { repurchase: 'Reposição', rx: 'Renovação', checkin: 'Check-in', spa: 'Spa', referral: 'Indicação', ready: 'Óculos prontos' };
+export const AUTOMATION_BY_TEMPLATE = { reposicao: 'repurchase', renovacao: 'rx', checkin: 'checkin', spa: 'spa', indicacao: 'referral', ready: 'ready', aniversario: 'birthday' };
+export const AUTOMATION_KEYWORDS = { repurchase: 'Reposição', rx: 'Renovação', checkin: 'Check-in', spa: 'Spa', referral: 'Indicação', ready: 'Óculos prontos', birthday: 'Aniversário' };
 export const PURCHASE_SOURCES = { repurchase: 'Reposição de lentes', rx: 'Renovação de receita', spa: 'Spa dos Óculos', referral: 'Indicação', payment: 'Pagamento online', other: 'Outra' };
 export const CHANNEL_LABELS = { whatsapp: 'WhatsApp', google: 'Google Business', payments: 'Pagamentos' };
 export const PRODUCT_CATEGORIES = ['Lentes de contato', 'Óculos de grau', 'Óculos de sol', 'Cuidados', 'Acessórios'];

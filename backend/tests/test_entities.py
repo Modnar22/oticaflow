@@ -138,7 +138,7 @@ def test_users_admin_only_and_no_hash(app, client):
 
 def test_automations_and_settings(app, client):
     autos = client.get("/api/automations").json()
-    assert [a["id"] for a in autos] == ["repurchase", "rx", "checkin", "spa", "referral", "ready"]
+    assert [a["id"] for a in autos] == ["repurchase", "rx", "checkin", "spa", "referral", "ready", "birthday"]
     assert all(a["on"] for a in autos)
     assert client.patch("/api/automations/spa", json={"on": False}).json()["on"] is False
     assert {a["id"]: a["on"] for a in client.get("/api/automations").json()}["spa"] is False
