@@ -1,6 +1,7 @@
 /* Indicações, cupom, avaliação no Google e ofertas. */
 import { $, esc } from '../core/dom.js';
 import { fmt, fromIso, todayIso } from '../core/dates.js';
+import { t } from '../core/i18n.js';
 import { money, slugUpper, userInitials } from '../core/format.js';
 import { api } from '../data/api.js';
 import { state } from '../data/state.js';
@@ -55,7 +56,7 @@ function renderGoogleCard() {
   }
   const refOn = isAutomationOn('referral');
   if (btn) { btn.disabled = !refOn; btn.setAttribute('aria-disabled', String(!refOn)); }
-  if (note) note.textContent = refOn ? 'Enviado automaticamente após check-in positivo.' : 'Gatilho de indicação pausado: link de avaliação bloqueado.';
+  if (note) note.textContent = refOn ? t('Enviado automaticamente após check-in positivo.') : t('Gatilho de indicação pausado: link de avaliação bloqueado.');
 }
 
 /* ---------- Indicações ---------- */
@@ -66,11 +67,11 @@ export function renderReferrals() {
   });
   $('#referralBody').innerHTML = rows.map(([who, friend, date, status, value, id]) => `<tr>
     <td><strong style="color:var(--ink)">${esc(who)}</strong></td><td>${esc(friend)}</td><td>${esc(date)}</td>
-    <td><span class="badge ${status === 'Resgatado' ? 'badge-success' : 'badge-info'}">${esc(status)}</span></td>
+    <td><span class="badge ${status === 'Resgatado' ? 'badge-success' : 'badge-info'}">${esc(t(status))}</span></td>
     <td><strong style="color:var(--ink)">${esc(value)}</strong></td>
     <td class="row-actions"><button type="button" class="icon-btn" data-edit-referral="${esc(id)}" title="Editar" aria-label="Editar indicação"><svg class="icon"><use href="#i-edit"></use></svg></button><button type="button" class="icon-btn danger" data-delete-referral="${esc(id)}" title="Excluir" aria-label="Excluir indicação"><svg class="icon"><use href="#i-trash"></use></svg></button></td>
-  </tr>`).join('') || '<tr class="empty-row"><td colspan="6">Nenhuma indicação registrada ainda.</td></tr>';
-  const count = $('#referralCount'); if (count) count.textContent = `${rows.length} indicaç${rows.length === 1 ? 'ão' : 'ões'}`;
+  </tr>`).join('') || `<tr class="empty-row"><td colspan="6">${t('Nenhuma indicação registrada ainda.')}</td></tr>`;
+  const count = $('#referralCount'); if (count) count.textContent = rows.length === 1 ? t('{n} indicação', { n: rows.length }) : t('{n} indicações', { n: rows.length });
   const coupon = referralCoupon();
   const code = $('#couponCode'); if (code) code.textContent = coupon.code;
   const validity = $('#couponValidity'); if (validity) validity.textContent = coupon.validity;
@@ -81,7 +82,7 @@ export function renderReferrals() {
 }
 function referralGuard() {
   if (isAutomationOn('referral')) return true;
-  toast('Gatilho de indicação pausado: cupom, link e avaliação estão bloqueados.', 'error', { label: 'Abrir Automações', onClick: () => switchView('automations') });
+  toast(t('Gatilho de indicação pausado: cupom, link e avaliação estão bloqueados.'), 'error', { label: t('Abrir Automações'), onClick: () => switchView('automations') });
   return false;
 }
 function openReferralModal(id) {
@@ -89,9 +90,9 @@ function openReferralModal(id) {
   editingReferralId = r ? r.id : null;
   const f = $('#referralForm');
   f.reset();
-  fillClientPicker($('#referralClientSelect'), { selectedId: r?.clientId || '', placeholder: r ? '' : 'Selecione quem indicou' });
-  fillClientPicker($('#referralFriendSelect'), { selectedId: r?.friendClientId || '', placeholder: 'Pessoa nova (ainda não é cliente)' });
-  $('#referralModalTitle').textContent = r ? 'Editar indicação' : 'Nova indicação';
+  fillClientPicker($('#referralClientSelect'), { selectedId: r?.clientId || '', placeholder: r ? '' : t('Selecione quem indicou') });
+  fillClientPicker($('#referralFriendSelect'), { selectedId: r?.friendClientId || '', placeholder: t('Pessoa nova (ainda não é cliente)') });
+  $('#referralModalTitle').textContent = r ? t('Editar indicação') : t('Nova indicação');
   f.friend.value = r?.friend || '';
   f.date.value = r?.date || todayIso();
   f.status.value = r?.status || 'Cupom enviado';
@@ -102,7 +103,7 @@ function openReferralModal(id) {
 async function saveReferralFromForm() {
   const f = $('#referralForm');
   const friend = f.friend.value.trim();
-  if (!friend) { toast('Informe o amigo indicado', 'error'); return; }
+  if (!friend) { toast(t('Informe o amigo indicado'), 'error'); return; }
   const who = pickedClient(f.clientId);
   if (!who.id) { toast('Selecione quem indicou', 'error'); return; }
   const friendClient = pickedClient(f.friendClientId);
@@ -114,12 +115,12 @@ async function saveReferralFromForm() {
     else await api.referrals.create(data);
   } catch (err) { toastError(err); return; }
   forceCloseModal(); renderReferrals();
-  toast(wasEdit ? 'Indicação atualizada' : 'Indicação cadastrada');
+  toast(wasEdit ? t('Indicação atualizada') : t('Indicação cadastrada'));
   editingReferralId = null;
 }
 async function deleteReferralItem() {
   const r = state.referrals.find((x) => x.id === editingReferralId);
-  if (!r || !window.confirm(`Excluir a indicação de ${r.friend}?`)) { editingReferralId = null; return; }
+  if (!r || !window.confirm(t('Excluir a indicação de {nome}?', { nome: r.friend }))) { editingReferralId = null; return; }
   try { await api.referrals.remove(r.id); } catch (err) { toastError(err); return; }
   forceCloseModal(); renderReferrals(); toast('Indicação excluída', 'info');
   editingReferralId = null;
@@ -151,7 +152,7 @@ function openOfferModal(id) {
   editingOfferId = o ? o.id : null;
   const f = $('#offerForm');
   f.reset();
-  $('#offerModalTitle').textContent = o ? 'Editar oferta' : 'Nova oferta';
+  $('#offerModalTitle').textContent = o ? t('Editar oferta') : t('Nova oferta');
   fillProductPicker($('#offerProductSelect'), { selectedId: o?.productId || '', placeholder: 'Oferta sem produto específico' });
   f.title.value = o?.title || '';
   f.description.value = o?.description || '';

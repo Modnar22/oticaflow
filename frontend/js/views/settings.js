@@ -5,6 +5,7 @@ import { state } from '../data/state.js';
 import { CHANNEL_LABELS } from '../domain/catalog.js';
 import { integrationOn } from '../domain/channels.js';
 import { currentBrand, currentLogo, us } from '../domain/session.js';
+import { LANGS, setLang, t, translateStatic } from '../core/i18n.js';
 import { resizeImage } from '../ui/files.js';
 import { goIntegrations } from '../ui/nav.js';
 import { applyTheme, THEMES } from '../ui/theme.js';
@@ -49,13 +50,13 @@ function renderThemeList() {
   const wrap = $('#themeList');
   if (!wrap) return;
   const active = us().theme || 'azul';
-  wrap.innerHTML = THEMES.map((t) => {
-    const v = t.vars;
-    return `<button type="button" class="theme-option" data-theme="${t.id}" aria-pressed="${t.id === active}" title="Tema ${esc(t.name)}">
+  wrap.innerHTML = THEMES.map((th) => {
+    const v = th.vars;
+    return `<button type="button" class="theme-option" data-theme="${th.id}" aria-pressed="${th.id === active}" title="${esc(t('Tema {nome}', { nome: th.name }))}">
       <span class="theme-swatch" style="--sw-bg:${v['--bg']};--sw-sidebar:${v['--sidebar']};--sw-ink:${v['--ink']};--sw-muted:${v['--muted']};--sw-primary:${v['--primary']}">
         <i class="sw-side"></i><i class="sw-ink"></i><i class="sw-muted"></i><i class="sw-btn"></i>
       </span>
-      <strong>${esc(t.name)}</strong><small>${esc(t.desc)}</small>
+      <strong>${esc(th.name)}</strong><small>${esc(th.desc)}</small>
     </button>`;
   }).join('');
 }
@@ -67,11 +68,31 @@ async function chooseTheme(id) {
   renderThemeList();
   renderPreview(); renderDispatches(); renderKpis();
   renderAreaChart(); renderFunnel(); renderReports();   // gráficos usam a cor do tema
-  toast(`Tema "${THEMES.find((t) => t.id === id)?.name || id}" aplicado`);
+  toast(t('Tema "{nome}" aplicado', { nome: THEMES.find((th) => th.id === id)?.name || id }));
+}
+/* Botões seletor de idioma: badge (PT/EN/ES) + nome. */
+function renderLangList() {
+  const wrap = $('#langList');
+  if (!wrap) return;
+  const active = us().lang || 'pt';
+  wrap.innerHTML = LANGS.map((l) => `<button type="button" class="lang-option" data-lang="${l.id}" aria-pressed="${l.id === active}" title="${esc(l.label)}">
+      <span class="lang-badge">${l.badge}</span>
+      <span><strong>${esc(l.label)}</strong><small>${esc(l.sub)}</small></span>
+    </button>`).join('');
+}
+async function chooseLang(id) {
+  const before = us().lang || 'pt';
+  setLang(id);                // aplica o idioma em todo o documento
+  translateStatic(document.body);
+  renderLangList();
+  try { await api.settings.update({ lang: id }); }
+  catch (err) { setLang(before); translateStatic(document.body); renderLangList(); toastError(err); return; }
+  window.dispatchEvent(new CustomEvent('oticaflow:lang-changed'));   // shell + views re-renderizam no novo idioma
+  toast(t('Idioma alterado para {nome}', { nome: LANGS.find((l) => l.id === id)?.label || id }));
 }
 export function renderSettings() {
   $('#brandNameInput').value = currentBrand();
-  renderIntegrationSummary(); renderMetricsSettings(); renderThemeList();
+  renderIntegrationSummary(); renderMetricsSettings(); renderThemeList(); renderLangList();
   const logo = currentLogo();
   $('#logoPreviewWrap').innerHTML = logo
     ? `<img src="${esc(logo)}" alt="Prévia da logo" />`
@@ -133,5 +154,9 @@ export function bindSettings() {
   $('#themeList').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-theme]');
     if (btn) chooseTheme(btn.dataset.theme);
+  });
+  $('#langList').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-lang]');
+    if (btn && btn.dataset.lang !== (us().lang || 'pt')) chooseLang(btn.dataset.lang);
   });
 }

@@ -1,6 +1,7 @@
 /* Spa dos Óculos: agenda semanal, atendimentos (com venda gerada) e convites. */
 import { $, esc } from '../core/dom.js';
 import { addDays, fmt, iso, todayIso, weekMonday } from '../core/dates.js';
+import { locale, t } from '../core/i18n.js';
 import { money } from '../core/format.js';
 import { api } from '../data/api.js';
 import { isServer, state } from '../data/state.js';
@@ -22,7 +23,7 @@ function spaDays() {
   const monday = weekMonday();
   return Array.from({ length: 7 }, (_, i) => {
     const d = addDays(i, monday);
-    const label = new Intl.DateTimeFormat('pt-BR', { weekday: 'short' }).format(d).replace('.', '').toUpperCase();
+    const label = new Intl.DateTimeFormat(locale(), { weekday: 'short' }).format(d).replace('.', '').toUpperCase();
     return [label, iso(d), String(d.getDate()).padStart(2, '0')];
   });
 }
@@ -40,7 +41,7 @@ export function renderSpa() {
   $('#weekStrip').innerHTML = days.map(([d, dateIso, n]) => {
     const count = spa.filter((s) => s.date === dateIso).length;
     const cls = [dateIso === tIso ? 'today' : '', selectedSpaDay === dateIso ? 'selected' : ''].filter(Boolean).join(' ');
-    return `<button type="button" class="week-day ${cls}" data-day="${esc(dateIso)}" title="Ver atendimentos de ${esc(d)} ${esc(n)}" aria-pressed="${selectedSpaDay === dateIso}"><span>${esc(d)}</span><strong>${esc(n)}</strong>${count ? `<em>${count}</em>` : ''}</button>`;
+    return `<button type="button" class="week-day ${cls}" data-day="${esc(dateIso)}" title="${esc(t('Ver atendimentos de {dia} {num}', { dia: d, num: n }))}" aria-pressed="${selectedSpaDay === dateIso}"><span>${esc(d)}</span><strong>${esc(n)}</strong>${count ? `<em>${count}</em>` : ''}</button>`;
   }).join('');
   const monday = days[0][1];
   const list = (selectedSpaDay ? spa.filter((s) => s.date === selectedSpaDay) : spa.filter((s) => String(s.date) >= monday))
@@ -50,7 +51,7 @@ export function renderSpa() {
   const m = spaMetrics();
   $('#spaMonthCount').textContent = String(m.count);
   $('#spaConvRate').textContent = m.rate === null ? '—' : m.rate + '%';
-  $('#spaConvSub').textContent = m.rate === null ? 'nenhum atendimento concluído no mês' : `de ${m.done} atendimento${m.done === 1 ? '' : 's'} concluído${m.done === 1 ? '' : 's'}`;
+  $('#spaConvSub').textContent = m.rate === null ? t('nenhum atendimento concluído no mês') : (m.done === 1 ? t('de {n} atendimento concluído', { n: m.done }) : t('de {n} atendimentos concluídos', { n: m.done }));
   $('#spaRevenue').textContent = money(m.revenue);
   const paused = !isAutomationOn('spa');
   const note = $('#spaPausedNote');

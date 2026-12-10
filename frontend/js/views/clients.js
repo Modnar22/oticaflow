@@ -1,6 +1,7 @@
 /* Clientes: tabela, ficha (histórico), cadastro/edição, compra registrada e lembrete manual. */
 import { $, esc } from '../core/dom.js';
 import { diffDays, fmt, fmtFull, relLabel, shiftIso, todayIso } from '../core/dates.js';
+import { t } from '../core/i18n.js';
 import { initials, money2, toneFor } from '../core/format.js';
 import { api } from '../data/api.js';
 import { isServer, state } from '../data/state.js';
@@ -41,7 +42,7 @@ export function renderClients() {
       <td><strong style="color:var(--ink);font-size:11px">${esc(c.product)}</strong><small style="display:block;color:var(--muted);font-size:10px">${esc(c.type)}</small></td>
       <td>${c.purchaseDate ? fmt(c.purchaseDate) : '—'}</td><td>${c.rxExpiry ? fmt(c.rxExpiry) : '—'}</td><td>${due}</td>
       <td><span class="badge ${st.cls}">${st.label}</span></td>
-      <td><button type="button" class="row-action" title="Ver detalhes" aria-label="Ver detalhes de ${esc(c.name)}"><svg class="icon"><use href="#i-chevron-right"></use></svg></button></td></tr>`;
+      <td><button type="button" class="row-action" title="Ver detalhes" aria-label="${esc(t('Ver detalhes de {nome}', { nome: c.name }))}"><svg class="icon"><use href="#i-chevron-right"></use></svg></button></td></tr>`;
   }).join('') || '<tr class="empty-row"><td colspan="7">Nenhum cliente encontrado com esses filtros.</td></tr>';
   $('#tableCount').textContent = list.length + (list.length === 1 ? ' cliente' : ' clientes');
   $('#statTotal').textContent = all.length;
@@ -219,7 +220,7 @@ async function submitClientForm(e) {
 }
 async function deleteClient(id) {
   const c = findClient(id); if (!c) return;
-  if (!window.confirm(`Excluir o cliente "${c.name}" e seus lembretes, check-ins, indicações e compras?`)) return;
+  if (!window.confirm(t('Excluir o cliente "{nome}" e seus lembretes, check-ins, indicações e compras?', { nome: c.name }))) return;
   try { await api.clients.remove(id); } catch (err) { toastError(err); return; }
   forceCloseModal(); renderAll();
   toast('Cliente excluído', 'info');

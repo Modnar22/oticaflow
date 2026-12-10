@@ -319,6 +319,7 @@ class SettingsPatch(Base):
     chartRange: Optional[Literal["8 semanas", "30 dias"]] = None
     notifReadSig: Optional[Annotated[str, Field(max_length=4000)]] = None
     theme: Optional[Literal["azul", "verde", "vinho", "ambar", "roxo", "grafite"]] = None
+    lang: Optional[Literal["pt", "en", "es"]] = None
 
 
 class AutomationPatch(Base):

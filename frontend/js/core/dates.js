@@ -1,4 +1,5 @@
 /* Datas locais (meio-dia, para não sofrer com fuso/horário de verão). */
+import { locale, t } from './i18n.js';
 export const DAY = 86400000;
 /* "Hoje" é recalculado a cada chamada: a aplicação pode ficar aberta depois da meia-noite. */
 export function getToday() { const d = new Date(); d.setHours(12, 0, 0, 0); return d; }
@@ -13,28 +14,35 @@ export function weekMonday(base = getToday()) { const d = new Date(base); d.setD
 /* Aceita timestamp numérico (modo demo) ou data ISO (servidor). */
 export function toTime(ts) { return typeof ts === 'number' ? ts : Date.parse(ts); }
 export function agoLabel(ts) {
-  const t = toTime(ts);
-  if (!Number.isFinite(t)) return '—';
-  const min = Math.max(0, Math.round((Date.now() - t) / 60000));
-  if (min < 1) return 'agora';
-  if (min < 60) return `há ${min} min`;
+  const time = toTime(ts);
+  if (!Number.isFinite(time)) return '—';
+  const min = Math.max(0, Math.round((Date.now() - time) / 60000));
+  if (min < 1) return t('agora');
+  if (min < 60) return t('há {n} min', { n: min });
   const h = Math.floor(min / 60);
-  if (h < 24) return `há ${h}h${min % 60 ? ' ' + (min % 60) + 'min' : ''}`;
+  if (h < 24) return min % 60 ? t('há {h}h {m}min', { h, m: min % 60 }) : t('há {h}h', { h });
   const d = Math.floor(h / 24);
-  return `há ${d} dia${d === 1 ? '' : 's'}`;
+  return d === 1 ? t('há {n} dia', { n: d }) : t('há {n} dias', { n: d });
 }
-export function fmt(s) { return new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short' }).format(fromIso(s)).replace('.', ''); }
-export function fmtFull(s) { return new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' }).format(fromIso(s)); }
-export function relLabel(s) { const n = diffDays(s); if (n === 0) return 'Hoje'; if (n === 1) return 'Amanhã'; if (n > 1) return `Em ${n} dias`; if (n === -1) return 'Ontem'; return `Atrasado ${Math.abs(n)}d`; }
+export function fmt(s) { return new Intl.DateTimeFormat(locale(), { day: '2-digit', month: 'short' }).format(fromIso(s)).replace('.', ''); }
+export function fmtFull(s) { return new Intl.DateTimeFormat(locale(), { day: '2-digit', month: 'long', year: 'numeric' }).format(fromIso(s)); }
+export function relLabel(s) {
+  const n = diffDays(s);
+  if (n === 0) return t('Hoje');
+  if (n === 1) return t('Amanhã');
+  if (n > 1) return t('Em {n} dias', { n });
+  if (n === -1) return t('Ontem');
+  return t('Atrasado {n}d', { n: Math.abs(n) });
+}
 /* "09:42" se for hoje; "Ontem, 17:20"; senão "08 dez". */
 export function whenLabel(ts) {
-  const t = toTime(ts);
-  if (!Number.isFinite(t)) return '—';
-  const d = new Date(t);
-  const time = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  const time = toTime(ts);
+  if (!Number.isFinite(time)) return '—';
+  const d = new Date(time);
+  const hora = d.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
   const day = iso(new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12));
   const n = diffDays(day);
-  if (n === 0) return time;
-  if (n === -1) return `Ontem, ${time}`;
+  if (n === 0) return hora;
+  if (n === -1) return t('Ontem, {hora}', { hora });
   return fmt(day);
 }

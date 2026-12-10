@@ -1,6 +1,7 @@
 /* Alertas de atendimento e check-ins de adaptação (check-in negativo gera alerta vermelho). */
 import { $, esc } from '../core/dom.js';
 import { fmt, todayIso } from '../core/dates.js';
+import { t } from '../core/i18n.js';
 import { initials, money, toneFor } from '../core/format.js';
 import { api } from '../data/api.js';
 import { state } from '../data/state.js';
@@ -18,27 +19,28 @@ let editingCheckinId = null;
 function alertCard(a) {
   const c = findClient(a.clientId);
   const editBtn = a.checkinId && owned(state.checkins).some((k) => k.id === a.checkinId) ? `<button type="button" class="btn-resolve" data-edit-checkin="${esc(a.checkinId)}">Editar check-in</button>` : '';
-  return `<div class="alert-card"><div class="alert-card-head"><div class="avatar avatar-rose">${esc(initials(c?.name || '?'))}</div><div><strong>${esc(c?.name || 'Cliente')}</strong><small>${esc(c?.product || '')} • check-in de 7 dias</small></div><span class="badge badge-danger">${a.priority === 'alta' ? 'URGENTE' : 'ATENÇÃO'}</span></div>
+  return `<div class="alert-card"><div class="alert-card-head"><div class="avatar avatar-rose">${esc(initials(c?.name || '?'))}</div><div><strong>${esc(t(c?.name || 'Cliente'))}</strong><small>${esc(t(c?.product || ''))} • ${t('check-in de 7 dias')}</small></div><span class="badge badge-danger">${a.priority === 'alta' ? t('URGENTE') : t('ATENÇÃO')}</span></div>
       <div class="alert-quote">“${esc(a.message)}”</div>
-      <div class="alert-card-foot"><small>Recebido ${esc(alertAgo(a))} • ${esc(c?.phone || '')}</small><div class="alert-actions">${editBtn}<button type="button" class="btn-resolve" data-resolve="${esc(a.id)}">Resolver</button><button type="button" class="btn-call" data-call="${esc(a.id)}"><svg class="icon"><use href="#i-phone"></use></svg> Ligar</button></div></div></div>`;
+      <div class="alert-card-foot"><small>${t('Recebido {quando}', { quando: alertAgo(a) })} • ${esc(c?.phone || '')}</small><div class="alert-actions">${editBtn}<button type="button" class="btn-resolve" data-resolve="${esc(a.id)}">${t('Resolver')}</button><button type="button" class="btn-call" data-call="${esc(a.id)}"><svg class="icon"><use href="#i-phone"></use></svg> ${t('Ligar')}</button></div></div></div>`;
 }
 function checkinItem(k, i) {
   const c = findClient(k.clientId);
   const pos = k.sentiment === 'positive';
-  return `<button type="button" class="positive-item positive-clickable" data-edit-checkin="${esc(k.id)}" title="Editar check-in"><div class="avatar ${toneFor(i)}">${esc(initials(c?.name || '?'))}</div><div><strong>${esc(c?.name || 'Cliente')}</strong><p>${esc(c?.product || '')} • ${fmt(k.date || todayIso())}</p></div><span class="badge ${pos ? 'badge-success' : 'badge-danger'}"><svg class="icon"><use href="#i-${pos ? 'check' : 'alert'}"></use></svg> ${esc(k.note || (pos ? 'Check-in positivo' : 'Check-in negativo'))}</span></button>`;
+  const meta = `${t(c?.product || '')} • ${fmt(k.date || todayIso())}`;
+  return `<button type="button" class="positive-item positive-clickable" data-edit-checkin="${esc(k.id)}" title="Editar check-in"><div class="avatar ${toneFor(i)}">${esc(initials(c?.name || '?'))}</div><div><strong>${esc(t(c?.name || 'Cliente'))}</strong><p>${esc(meta)}</p></div><span class="badge ${pos ? 'badge-success' : 'badge-danger'}"><svg class="icon"><use href="#i-${pos ? 'check' : 'alert'}"></use></svg> ${esc(k.note || (pos ? t('Check-in positivo') : t('Check-in negativo')))}</span></button>`;
 }
 
 export function renderAlerts() {
   const paused = !isAutomationOn('checkin');
   $('#alertsList').innerHTML = paused
-    ? '<div class="alerts-empty paused">Check-in de adaptação pausado: novos alertas não são gerados e os existentes ficam suspensos. Reative a automação em Automações.</div>'
-    : activeAlerts().map(alertCard).join('') || '<div class="alerts-empty">Todos os alertas foram tratados. Excelente trabalho! 🎉</div>';
+    ? `<div class="alerts-empty paused">${t('Check-in de adaptação pausado: novos alertas não são gerados e os existentes ficam suspensos. Reative a automação em Automações.')}</div>`
+    : activeAlerts().map(alertCard).join('') || `<div class="alerts-empty">${t('Todos os alertas foram tratados. Excelente trabalho! 🎉')}</div>`;
   const checkins = owned(state.checkins).slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));
   const positives = checkins.filter((k) => k.sentiment === 'positive');
-  $('#positiveList').innerHTML = checkins.map(checkinItem).join('') || '<div class="alerts-empty">Nenhum check-in registrado ainda.</div>';
+  $('#positiveList').innerHTML = checkins.map(checkinItem).join('') || `<div class="alerts-empty">${t('Nenhum check-in registrado ainda.')}</div>`;
   $('#checkinResponded').textContent = String(checkins.length);
   $('#checkinPositive').textContent = String(positives.length);
-  $('#positiveBadge').textContent = `${positives.length} positivo${positives.length === 1 ? '' : 's'}`;
+  $('#positiveBadge').textContent = positives.length === 1 ? t('{n} positivo', { n: positives.length }) : t('{n} positivos', { n: positives.length });
   $('#checkinRefunds').textContent = money(checkins.reduce((s, k) => s + (Number(k.value) || 0), 0));
   renderKpis(); renderDashAlerts();
 }

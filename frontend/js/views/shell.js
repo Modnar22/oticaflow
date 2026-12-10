@@ -1,6 +1,7 @@
 /* Moldura do app: marca, usuário, saudação, notificações, busca global, selo de modo e menu do usuário. */
 import { $, esc } from '../core/dom.js';
 import { todayIso } from '../core/dates.js';
+import { t } from '../core/i18n.js';
 import { userInitials } from '../core/format.js';
 import { api } from '../data/api.js';
 import { isServer, runtime, state } from '../data/state.js';
@@ -30,16 +31,16 @@ export function applyBrand() {
   $('#couponBrand').textContent = name;
   $('#previewMark').innerHTML = brandMarkup();
   $('#previewName').textContent = name;
-  document.title = `${name} — Gestão inteligente para óticas`;
+  document.title = `${name} — ${t('Gestão inteligente para óticas')}`;
   if ($('#phoneTitle')) $('#phoneTitle').textContent = name;
 }
 function greetingForHour(hour) {
-  if (hour >= 5 && hour < 12) return 'Bom dia';
-  if (hour >= 12 && hour < 18) return 'Boa tarde';
-  return 'Boa noite';
+  if (hour >= 5 && hour < 12) return t('Bom dia');
+  if (hour >= 12 && hour < 18) return t('Boa tarde');
+  return t('Boa noite');
 }
 export function updateGreeting() {
-  const first = String(currentUser().name || '').trim().split(/\s+/)[0] || 'usuário';
+  const first = String(currentUser().name || '').trim().split(/\s+/)[0] || t('usuário');
   const g = $('#greetingText'); if (g) g.textContent = greetingForHour(new Date().getHours());
   const n = $('#greetingName'); if (n) n.textContent = first;
 }
@@ -48,7 +49,7 @@ export function applyUser() {
   const ini = userInitials(u.name);
   ['sideUserAvatar', 'topUserAvatar'].forEach((id) => { const el = $('#' + id); if (el) el.textContent = ini; });
   ['sideUserName', 'topUserName'].forEach((id) => { const el = $('#' + id); if (el) el.textContent = u.name; });
-  const role = $('#sideUserRole'); if (role) role.textContent = u.role || 'Usuário';
+  const role = $('#sideUserRole'); if (role) role.textContent = u.role || t('Usuário');
   const unit = $('#topUserUnit'); if (unit) unit.textContent = u.unit || '—';
   updateGreeting();
 }
@@ -61,8 +62,8 @@ export function applyMode() {
   if (!badge) return;
   badge.hidden = false;
   badge.className = 'mode-badge ' + (isServer() ? 'server' : 'demo');
-  badge.textContent = isServer() ? 'Servidor local • dados salvos no banco' : 'Modo demo (dados salvos neste navegador)';
-  badge.title = isServer() ? 'Conectado ao servidor do ÓticaFlow' : 'Nenhum servidor encontrado: os dados ficam apenas neste navegador.';
+  badge.textContent = isServer() ? t('Servidor local • dados salvos no banco') : t('Modo demo (dados salvos neste navegador)');
+  badge.title = isServer() ? t('Conectado ao servidor do ÓticaFlow') : t('Nenhum servidor encontrado: os dados ficam apenas neste navegador.');
 }
 
 /* ---------- Notificações ---------- */
@@ -71,32 +72,32 @@ function notificationItems() {
   const alert = activeAlerts()[0];
   if (alert) {
     const c = findClient(alert.clientId);
-    items.push(['i-alert', 'var(--red-soft)', 'var(--red)', `${c?.name || 'Cliente'}: ${alert.message}`, alertAgo(alert)]);
+    items.push(['i-alert', 'var(--red-soft)', 'var(--red)', `${c?.name || t('Cliente')}: ${alert.message}`, alertAgo(alert)]);
   }
   const tIso = todayIso();
   const sentToday = messageDispatches().filter((d) => d.date === tIso).length;
-  if (sentToday) items.push(['i-refresh', 'var(--primary-soft)', 'var(--primary)', `${sentToday} mensage${sentToday === 1 ? 'm enviada' : 'ns enviadas'} hoje.`, 'hoje']);
+  if (sentToday) items.push(['i-refresh', 'var(--primary-soft)', 'var(--primary)', sentToday === 1 ? t('{n} mensagem enviada hoje.', { n: sentToday }) : t('{n} mensagens enviadas hoje.', { n: sentToday }), t('hoje')]);
   const confirmed = owned(state.spa).filter((s) => s.status === 'Confirmado' && String(s.date) >= tIso).length;
-  if (confirmed) items.push(['i-sparkles', 'var(--green-soft)', 'var(--green)', `${confirmed} atendimento${confirmed === 1 ? '' : 's'} confirmado${confirmed === 1 ? '' : 's'} na agenda do Spa.`, 'agenda']);
+  if (confirmed) items.push(['i-sparkles', 'var(--green-soft)', 'var(--green)', confirmed === 1 ? t('{n} atendimento confirmado na agenda do Spa.', { n: confirmed }) : t('{n} atendimentos confirmados na agenda do Spa.', { n: confirmed }), t('agenda')]);
   const { returned } = returnStats();
-  if (returned) items.push(['i-star', 'var(--amber-soft)', 'var(--amber)', `${returned} cliente${returned === 1 ? ' voltou' : 's voltaram'} à loja após um lembrete.`, 'total']);
+  if (returned) items.push(['i-star', 'var(--amber-soft)', 'var(--amber)', returned === 1 ? t('{n} cliente voltou à loja após um lembrete.', { n: returned }) : t('{n} clientes voltaram à loja após um lembrete.', { n: returned }), t('total')]);
   const used = sentThisMonth(), limit = monthlyLimit();
-  if (used >= limit) items.push(['i-alert', 'var(--red-soft)', 'var(--red)', `Limite mensal de disparos atingido (${used}/${limit}).`, 'este mês']);
+  if (used >= limit) items.push(['i-alert', 'var(--red-soft)', 'var(--red)', t('Limite mensal de disparos atingido ({usado}/{limite}).', { usado: used, limite: limit }), t('este mês')]);
   return items;
 }
 function notificationSignature(items) { return items.map((i) => i[3]).join('|'); }
 export function renderNotifications() {
   const items = notificationItems();
-  $('#notifList').innerHTML = items.map(([icon, bg, color, text, time]) => `<div class="notif-item"><span class="notif-icon" style="background:${bg};color:${color}"><svg class="icon"><use href="#${icon}"></use></svg></span><div><p>${esc(text)}</p><small>${esc(time)}</small></div></div>`).join('') || '<div style="padding:10px;color:var(--muted-2);font-size:11px">Nenhuma novidade por enquanto.</div>';
+  $('#notifList').innerHTML = items.map(([icon, bg, color, text, time]) => `<div class="notif-item"><span class="notif-icon" style="background:${bg};color:${color}"><svg class="icon"><use href="#${icon}"></use></svg></span><div><p>${esc(text)}</p><small>${esc(time)}</small></div></div>`).join('') || `<div style="padding:10px;color:var(--muted-2);font-size:11px">${esc(t('Nenhuma novidade por enquanto.'))}</div>`;
   const dot = $('.notif-dot');
   const unread = items.length > 0 && notificationSignature(items) !== (us().notifReadSig || '');
   if (dot) dot.style.display = unread ? '' : 'none';
-  $('#notifBtn')?.setAttribute('aria-label', unread ? 'Notificações (há novidades)' : 'Notificações');
+  $('#notifBtn')?.setAttribute('aria-label', unread ? t('Notificações (há novidades)') : t('Notificações'));
 }
 async function markNotificationsRead() {
   try { await api.settings.update({ notifReadSig: notificationSignature(notificationItems()) }); } catch (err) { toastError(err); return; }
   renderNotifications();
-  toast('Notificações marcadas como lidas', 'info');
+  toast(t('Notificações marcadas como lidas'), 'info');
 }
 
 /* Busca global: clientes e produtos. */
@@ -108,11 +109,11 @@ function runGlobalSearch(q) {
   const goProducts = () => { $('#productSearch').value = q; switchView('inventory'); renderInventory(); };
   if (clients.length) {
     $('#clientSearch').value = q; switchView('clients'); renderClients();
-    if (products.length) toast(`${clients.length} cliente(s) e ${products.length} produto(s) encontrados.`, 'info', { label: 'Ver produtos', onClick: goProducts });
+    if (products.length) toast(t('{n} cliente(s) e {m} produto(s) encontrados.', { n: clients.length, m: products.length }), 'info', { label: t('Ver produtos'), onClick: goProducts });
   } else if (products.length) {
     goProducts();
   } else {
-    toast(`Nada encontrado para "${q}" em clientes ou produtos.`, 'info');
+    toast(t('Nada encontrado para "{q}" em clientes ou produtos.', { q }), 'info');
   }
 }
 
@@ -127,8 +128,8 @@ function openUserMenu(anchor) {
   const menu = $('#userMenu');
   const u = runtime.user || {};
   $('#userMenuName').textContent = u.name || currentUser().name;
-  $('#userMenuMeta').textContent = `${u.email || ''}${u.access ? ' • ' + (ACCESS_LABELS[u.access] || u.access) : ''}`;
-  $('#userMenuTeam').querySelector('span').textContent = u.access === 'admin' ? 'Usuários e acessos' : 'Minha conta';
+  $('#userMenuMeta').textContent = `${u.email || ''}${u.access ? ' • ' + t(ACCESS_LABELS[u.access] || u.access) : ''}`;
+  $('#userMenuTeam').querySelector('span').textContent = u.access === 'admin' ? t('Usuários e acessos') : t('Minha conta');
   menu.hidden = false;
   const r = anchor.getBoundingClientRect();
   const width = menu.offsetWidth;

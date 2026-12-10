@@ -4,13 +4,20 @@
    - Registro antigo cujo valor não está na lista: opção "(não cadastrado) <valor>" selecionada (LEGACY).
    - Lista vazia: opção desabilitada + botão que leva ao cadastro (data-picker-go). */
 import { esc } from '../core/dom.js';
+import { locale } from '../core/i18n.js';
 import { state } from '../data/state.js';
 import { PRODUCT_CATEGORIES } from '../domain/catalog.js';
 import { owned } from '../domain/session.js';
 
 export const LEGACY = '__legacy__';
-const collator = new Intl.Collator('pt-BR', { sensitivity: 'base' });
-const byName = (a, b) => collator.compare(String(a.name || ''), String(b.name || ''));
+/* Collator do idioma ativo (recriado só quando o idioma muda). */
+let collatorLang = '';
+let collator = null;
+function byName(a, b) {
+  const lang = locale();
+  if (!collator || collatorLang !== lang) { collator = new Intl.Collator(lang, { sensitivity: 'base' }); collatorLang = lang; }
+  return collator.compare(String(a.name || ''), String(b.name || ''));
+}
 
 export function sortedClients() { return owned(state.clients).slice().sort(byName); }
 export function activeProducts() { return owned(state.products).filter((p) => p.active !== false).sort(byName); }

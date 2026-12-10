@@ -1,5 +1,7 @@
 /* Motor de recompra: automações, simulador de mensagem, templates e histórico de disparos. */
 import { $, $$, esc } from '../core/dom.js';
+import { fmt, whenLabel } from '../core/dates.js';
+import { t } from '../core/i18n.js';
 import { api } from '../data/api.js';
 import { isServer, state } from '../data/state.js';
 import { AUTOMATION_BY_TEMPLATE, SEED_TEMPLATES } from '../domain/catalog.js';
@@ -18,7 +20,7 @@ let editingTemplateId = null;
 
 export function renderAutomations() {
   $('#automationGrid').innerHTML = automationList().map((a) => `<div class="card auto-card ${a.on ? '' : 'off'}">
-    <div class="auto-top"><span class="auto-icon ${a.tone}"><svg class="icon"><use href="#${a.icon}"></use></svg></span><span style="display:flex;align-items:center;gap:8px">${a.on ? '' : '<span class="badge badge-danger">Pausada</span>'}<button type="button" class="toggle ${a.on ? 'on' : ''}" data-toggle="${esc(a.id)}" aria-label="${a.on ? 'Pausar' : 'Ativar'} ${esc(a.title)}" aria-pressed="${a.on}"></button></span></div>
+    <div class="auto-top"><span class="auto-icon ${a.tone}"><svg class="icon"><use href="#${a.icon}"></use></svg></span><span style="display:flex;align-items:center;gap:8px">${a.on ? '' : `<span class="badge badge-danger">${t('Pausada')}</span>`}<button type="button" class="toggle ${a.on ? 'on' : ''}" data-toggle="${esc(a.id)}" aria-label="${esc(a.on ? t('Pausar {titulo}', { titulo: a.title }) : t('Ativar {titulo}', { titulo: a.title }))}" aria-pressed="${a.on}"></button></span></div>
     <h3>${esc(a.title)}</h3><p>${esc(a.desc)}</p>
     <div class="auto-steps">${a.steps.map((s, i) => `${i ? '<span class="auto-step-arrow">›</span>' : ''}<span class="auto-step">${esc(s)}</span>`).join('')}</div>
     <div class="auto-foot"><span>Gatilho: <strong>${esc(a.trigger)}</strong></span><span class="badge badge-neutral" style="font-size:9px">${esc(automationResult(a))}</span></div>
@@ -29,7 +31,7 @@ async function toggleAutomation(id) {
   try { await api.automations.set(id, on); } catch (err) { toastError(err); return; }
   renderAll();
   const title = automationTitle(id);
-  toast(on ? `${title} ativada — lembretes voltaram a ser agendados` : `${title} pausada — envios e lembretes suspensos`, on ? 'success' : 'info');
+  toast(on ? t('{titulo} ativada — lembretes voltaram a ser agendados', { titulo: title }) : t('{titulo} pausada — envios e lembretes suspensos', { titulo: title }), on ? 'success' : 'info');
 }
 
 /* ---------- Simulador ---------- */
@@ -47,33 +49,33 @@ export function renderSimulator() {
   renderPreview();
 }
 
-function previewNotes(t, channel) {
+function previewNotes(tpl, channel) {
   const resolved = resolveChannel(channel);
-  const autoId = AUTOMATION_BY_TEMPLATE[t.automation];
+  const autoId = AUTOMATION_BY_TEMPLATE[tpl.automation];
   const msgs = [];
-  if (autoId && !isAutomationOn(autoId)) msgs.push(`Automação "${automationTitle(autoId)}" pausada: envio bloqueado.`);
+  if (autoId && !isAutomationOn(autoId)) msgs.push(t('Automação "{titulo}" pausada: envio bloqueado.', { titulo: automationTitle(autoId) }));
   if (!resolved) msgs.push('Nenhum canal conectado (WhatsApp/SMS): envio automático bloqueado — use "Abrir no WhatsApp".');
-  else if (resolved !== channel) msgs.push(`${channelLabel(channel)} não conectado: o envio sairá por ${channelLabel(resolved)}.`);
-  if (!integrationOn('payments') && (t.links || []).some((l) => isPaymentLink(l) || /1 clique/i.test(l.label))) msgs.push('Pagamentos desconectado: o link "1 clique" vira "Falar com a ótica".');
-  if (!integrationOn('google') && (t.links || []).some((l) => isGoogleLink(l))) msgs.push('Google desconectado: o link de avaliação foi removido.');
+  else if (resolved !== channel) msgs.push(t('{canal} não conectado: o envio sairá por {destino}.', { canal: channelLabel(channel), destino: channelLabel(resolved) }));
+  if (!integrationOn('payments') && (tpl.links || []).some((l) => isPaymentLink(l) || /1 clique/i.test(l.label))) msgs.push('Pagamentos desconectado: o link "1 clique" vira "Falar com a ótica".');
+  if (!integrationOn('google') && (tpl.links || []).some((l) => isGoogleLink(l))) msgs.push('Google desconectado: o link de avaliação foi removido.');
   const used = sentThisMonth(), limit = monthlyLimit();
-  if (used >= limit) msgs.push(`Limite mensal atingido (${used}/${limit}).`);
+  if (used >= limit) msgs.push(t('Limite mensal de disparos atingido ({usado}/{limite}).', { usado: used, limite: limit }));
   return { msgs, resolved, used, limit };
 }
 
 export function renderPreview() {
-  const t = selectedTemplate();
+  const tpl = selectedTemplate();
   const c = findClient($('#simClient').value) || owned(state.clients)[0];
   const channel = selectedChannel();
   $('#phoneMock').classList.toggle('sms', channel === 'sms');
   $('#phoneTitle').textContent = currentBrand();
   $('#phoneStatus').textContent = channel === 'whatsapp' ? 'online • WhatsApp' : 'SMS • +55 11 4000-2200';
-  const body = renderTemplateBody(t, c);
-  const links = effectiveLinks(t).map((l) => `<span class="bubble-link" role="link" aria-disabled="true">${esc(l.label)}</span>`).join('');
+  const body = renderTemplateBody(tpl, c);
+  const links = effectiveLinks(tpl).map((l) => `<span class="bubble-link" role="link" aria-disabled="true">${esc(l.label)}</span>`).join('');
   const screen = $('#phoneScreen');
   screen.innerHTML = `<div class="bubble in">Oi! Tudo bem?<span class="bubble-meta">10:12</span></div>
     <div class="bubble out">${esc(body)}${links}<span class="bubble-meta">10:14 ✓✓</span></div>
-    <div class="bubble in" style="opacity:.7">${t.id === 'checkin' ? 'Estou ótimo, obrigada! 😊' : 'Perfeito, obrigada!'}<span class="bubble-meta">10:16</span></div>`;
+    <div class="bubble in" style="opacity:.7">${tpl.id === 'checkin' ? 'Estou ótimo, obrigada! 😊' : 'Perfeito, obrigada!'}<span class="bubble-meta">10:16</span></div>`;
   screen.scrollTop = screen.scrollHeight;
   styleManualWaButton($('#simWa'), $('#sendTest'), c);
   const waHint = $('#simWaHint');
@@ -83,18 +85,30 @@ export function renderPreview() {
   }
   const note = $('#simChannelNote');
   if (!note) return;
-  const { msgs, resolved, used, limit } = previewNotes(t, channel);
-  note.innerHTML = msgs.length ? msgs.map((m) => `<span>${esc(m)}</span>`).join('') : `<span>Pronto para enviar por ${channelLabel(resolved)} • ${used}/${limit} disparos no mês.</span>`;
+  const { msgs, resolved, used, limit } = previewNotes(tpl, channel);
+  note.innerHTML = msgs.length ? msgs.map((m) => `<span>${esc(m)}</span>`).join('') : `<span>${esc(t('Pronto para enviar por {canal} • {a}/{b} disparos no mês.', { canal: channelLabel(resolved), a: used, b: limit }))}</span>`;
   note.classList.toggle('warn', msgs.length > 0);
 }
 
+/* Quando do disparo recalculado no render: o valor pré-computado fica em pt e não
+   muda quando o usuário troca o idioma. Hora pura ("09:42") é universal. */
+function dispatchWhen(d) {
+  const raw = String(d.when || '');
+  if (d.createdAt) return whenLabel(d.createdAt);
+  if (raw === 'agora') return t('agora');
+  const hm = /^Ontem,\s*(\d{1,2}:\d{2})$/.exec(raw);
+  if (hm) return t('Ontem, {hora}', { hora: hm[1] });
+  if (/^\d{1,2}:\d{2}$/.test(raw)) return raw;
+  if (d.date) return fmt(d.date);
+  return t(raw);
+}
 export function renderDispatches() {
   const list = owned(state.dispatches);
   $('#dispatchBody').innerHTML = list.map((d) => `<tr>
-    <td><strong style="color:var(--ink)">${esc(d.client)}</strong></td><td>${esc(d.automation)}</td>
-    <td>${d.channel === 'WhatsApp' ? '<span class="badge badge-success">WhatsApp</span>' : d.channel === 'SMS' ? '<span class="badge badge-info">SMS</span>' : `<span class="badge badge-neutral">${esc(d.channel)}</span>`}</td>
-    <td>${esc(d.when)}</td><td>${esc(d.result)}</td><td><span class="badge badge-neutral">${esc(d.status || 'enviado')}</span></td></tr>`).join('') || '<tr class="empty-row"><td colspan="6">Nenhum disparo registrado ainda.</td></tr>';
-  $('#dispatchCount').textContent = `${messageDispatches().length} disparos • ${sentThisMonth()}/${monthlyLimit()} no mês`;
+    <td><strong style="color:var(--ink)">${esc(d.client)}</strong></td><td>${esc(t(d.automation || ''))}</td>
+    <td>${d.channel === 'WhatsApp' ? '<span class="badge badge-success">WhatsApp</span>' : d.channel === 'SMS' ? '<span class="badge badge-info">SMS</span>' : `<span class="badge badge-neutral">${esc(t(d.channel))}</span>`}</td>
+    <td>${esc(dispatchWhen(d))}</td><td>${esc(t(d.result || ''))}</td><td><span class="badge badge-neutral">${esc(t(d.status || 'enviado'))}</span></td></tr>`).join('') || `<tr class="empty-row"><td colspan="6">${t('Nenhum disparo registrado ainda.')}</td></tr>`;
+  $('#dispatchCount').textContent = t('{n} disparos • {a}/{b} no mês', { n: messageDispatches().length, a: sentThisMonth(), b: monthlyLimit() });
 }
 
 async function handleSendTest() {
@@ -145,9 +159,9 @@ function fillTemplateForm(t, suffix = '') {
 function openTemplateModal(id) {
   editingTemplateId = id || null;
   $('#templateForm').reset();
-  const t = id ? allTemplates().find((x) => x.id === id) : null;
-  $('#templateModalTitle').textContent = t ? 'Editar template' : 'Novo template';
-  fillTemplateForm(t);
+  const tpl = id ? allTemplates().find((x) => x.id === id) : null;
+  $('#templateModalTitle').textContent = tpl ? t('Editar template') : t('Novo template');
+  fillTemplateForm(tpl);
   openModal('templateModal');
 }
 async function saveTemplate(e) {

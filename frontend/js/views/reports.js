@@ -1,5 +1,6 @@
 /* Relatórios: receita, retorno, ticket, canais, ranking de produtos e CSV. */
 import { $, esc } from '../core/dom.js';
+import { t } from '../core/i18n.js';
 import { money, money2, pctChange, pctLabel, slugUpper } from '../core/format.js';
 import { state } from '../data/state.js';
 import {
@@ -23,9 +24,9 @@ export function renderReports() {
   const prev = Number(us().revenuePrevious) || 0;
 
   $('#reportRevenue').textContent = money(rev);
-  $('#reportRevenueDelta').textContent = prev ? `${pctLabel(pctChange(monthRevenue(), prev))} no mês vs. período anterior` : `${purchases.length} compra${purchases.length === 1 ? '' : 's'} registrada${purchases.length === 1 ? '' : 's'}`;
+  $('#reportRevenueDelta').textContent = prev ? t('{pct} no mês vs. período anterior', { pct: pctLabel(pctChange(monthRevenue(), prev)) }) : (purchases.length === 1 ? t('{n} compra registrada', { n: purchases.length }) : t('{n} compras registradas', { n: purchases.length }));
   $('#reportReturned').textContent = String(returned);
-  $('#reportReturnedSub').textContent = `de ${sent} lembretes`;
+  $('#reportReturnedSub').textContent = t('de {n} lembretes', { n: sent });
   $('#reportTicket').textContent = money2(ticket);
   $('#reportTicketSub').textContent = `${entries.length} venda${entries.length === 1 ? '' : 's'} registrada${entries.length === 1 ? '' : 's'}`;
   $('#reportOffers').textContent = String(owned(state.offers).filter((o) => o.active !== false).length);

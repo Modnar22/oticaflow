@@ -1,6 +1,7 @@
 /* Inventário: lista com filtros, cadastro/edição com foto, exclusão, exportação e histórico de movimentações. */
 import { $, esc } from '../core/dom.js';
 import { fmt, todayIso } from '../core/dates.js';
+import { t } from '../core/i18n.js';
 import { money2 } from '../core/format.js';
 import { api } from '../data/api.js';
 import { state } from '../data/state.js';
@@ -53,11 +54,11 @@ function productRow(p) {
       <td>${esc(p.category)}</td>
       <td><code>${esc(p.sku || '—')}</code></td>
       <td><strong style="color:var(--ink)">${money2(p.price)}</strong></td>
-      <td><span class="badge ${stockCls}">${Number(p.stock)} un.</span><small style="display:block;color:var(--muted-2)">mín. ${Number(p.minStock)}</small></td>
+      <td><span class="badge ${stockCls}">${Number(p.stock)} un.</span><small style="display:block;color:var(--muted-2)">${t('mín. {n}', { n: Number(p.minStock) })}</small></td>
       <td><span class="badge ${p.active ? 'badge-success' : 'badge-info'}">${p.active ? 'Ativo' : 'Inativo'}</span></td>
       <td class="row-actions">
-        <button class="icon-btn" data-edit-product="${esc(p.id)}" title="Editar produto" aria-label="Editar ${esc(p.name)}"><svg class="icon"><use href="#i-edit"></use></svg></button>
-        <button class="icon-btn danger" data-delete-product="${esc(p.id)}" title="Excluir produto" aria-label="Excluir ${esc(p.name)}"><svg class="icon"><use href="#i-trash"></use></svg></button>
+        <button class="icon-btn" data-edit-product="${esc(p.id)}" title="Editar produto" aria-label="${esc(t('Editar {nome}', { nome: p.name }))}"><svg class="icon"><use href="#i-edit"></use></svg></button>
+        <button class="icon-btn danger" data-delete-product="${esc(p.id)}" title="Excluir produto" aria-label="${esc(t('Excluir {nome}', { nome: p.name }))}"><svg class="icon"><use href="#i-trash"></use></svg></button>
       </td>
     </tr>`;
 }
@@ -97,7 +98,7 @@ export function renderInventory() {
   $('#invValue').textContent = money2(products.reduce((s, p) => s + p.cost * p.stock, 0));
   $('#invNoPhoto').textContent = String(products.filter((p) => !p.photo).length);
   $('#navProductsCount').textContent = String(products.length);
-  $('#inventoryCount').textContent = `${list.length} de ${products.length} produtos`;
+  $('#inventoryCount').textContent = t('{a} de {b} produtos', { a: list.length, b: products.length });
   renderMovementHistory();
 }
 

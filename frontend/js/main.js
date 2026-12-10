@@ -6,16 +6,18 @@ import { localStore } from './data/store.local.js';
 import { detectServer, httpStore } from './data/store.http.js';
 import { runtime, state } from './data/state.js';
 import { us } from './domain/session.js';
+import { cachedLang, setLang, startI18n, translateStatic } from './core/i18n.js';
 import { bindModals } from './ui/modal.js';
 import { bindNavigation, switchView } from './ui/nav.js';
 import { initSidebar } from './ui/sidebar.js';
+import { bindSupport } from './ui/support.js';
 import { applyTheme, cachedTheme } from './ui/theme.js';
 import { toast } from './ui/toast.js';
 import { bindAlerts } from './views/alerts.js';
 import { bindAuth, offerImportIfNeeded, showLogin, showOnboarding } from './views/auth.js';
 import { bindAutomations } from './views/automations.js';
 import { bindClients } from './views/clients.js';
-import { bindDashboard, renderDashAlerts } from './views/dashboard.js';
+import { bindDashboard, renderDashAlerts, renderKpis } from './views/dashboard.js';
 import { bindInventory } from './views/inventory.js';
 import { bindReferrals } from './views/referrals.js';
 import { onIntegrationsChanged, renderAll } from './views/render.js';
@@ -27,8 +29,10 @@ import { bindUsers } from './views/users.js';
 
 const integrations = () => window.OticaIntegrations || null;
 
-// Tema cacheado aplicado já no carregamento do módulo (antes do boot e do primeiro paint do app).
+// Tema e idioma cacheados aplicados já no carregamento do módulo (antes do boot e do primeiro paint do app).
 applyTheme(cachedTheme());
+setLang(cachedLang());
+startI18n();   // varredura inicial + mantém o DOM traduzido após re-renders
 
 function bindAll() {
   initSidebar();
@@ -45,12 +49,15 @@ function bindAll() {
   bindReports();
   bindSettings();
   bindUsers();
+  bindSupport();
   bindAuth({ onAuthenticated: enterServerApp, onDemoOnboarded: refreshShell });
   window.addEventListener('oticaflow:integrations-changed', () => { if (state) onIntegrationsChanged(); });
+  window.addEventListener('oticaflow:lang-changed', () => { refreshShell(); renderKpis(); translateStatic(document.body); });
 }
 
 function refreshShell() {
-  applyTheme(us().theme);   // tema do perfil (fonte: configurações)
+  setLang(us().lang || 'pt');  // idioma do perfil (fonte: configurações)
+  applyTheme(us().theme);      // tema do perfil (fonte: configurações)
   applyMode(); applyUser(); applyBrand(); renderSettings(); renderAll();
 }
 
