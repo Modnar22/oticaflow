@@ -1,5 +1,7 @@
 /* Formatação de dinheiro, percentuais, iniciais e CSV. */
-export function money(v) { return 'R$ ' + Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 2 }); }
+export function money(v) { return 'R$ ' + Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+/* Valor curto para rótulos de gráfico: R$ 350, R$ 1,2 mil. */
+export function moneyShort(v) { const n = Number(v || 0); return n >= 1000 ? 'R$ ' + (n / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' mil' : 'R$ ' + Math.round(n).toLocaleString('pt-BR'); }
 export function money2(v) { return 'R$ ' + Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
 export const avatarTones = ['avatar-blue', 'avatar-violet', 'avatar-teal', 'avatar-amber', 'avatar-rose'];
 export function initials(name) { return String(name || '?').trim().split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase(); }

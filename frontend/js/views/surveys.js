@@ -15,7 +15,11 @@ const today = () => new Date().toISOString().slice(0, 10);
 export const surveyForOrder = (orderId) => owned(state.surveys || [])
   .filter((s) => s.orderId === orderId)
   .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))[0] || null;
-export const surveyOpen = (s) => s && s.status !== 'respondida' && (!s.expiresAt || s.expiresAt >= today());
+export const surveyOpen = (s) => !!s && s.status !== 'respondida'
+  && (s.expiresAtTs ? new Date(s.expiresAtTs) > new Date() : (!s.expiresAt || s.expiresAt >= today()));
+const expiryLabel = (s) => (s.expiresAtTs
+  ? new Date(s.expiresAtTs).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+  : s.expiresAt.split('-').reverse().join('/'));
 
 function productOf(o) {
   const items = o.items || [];
@@ -64,5 +68,5 @@ export function surveyStatusLabel(o) {
   if (!s) return '';
   if (s.status === 'respondida') return t('Pesquisa respondida: nota {n}/5', { n: s.rating });
   if (!surveyOpen(s)) return t('Pesquisa expirou sem resposta');
-  return t('Pesquisa enviada • aguardando resposta até {d}', { d: s.expiresAt.split('-').reverse().join('/') });
+  return t('Pesquisa enviada • aguardando resposta até {d}', { d: expiryLabel(s) });
 }

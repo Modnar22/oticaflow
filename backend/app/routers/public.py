@@ -12,7 +12,7 @@ from __future__ import annotations
 import html
 import sqlite3
 import time
-from datetime import date
+from datetime import date, datetime, timezone
 from urllib.parse import parse_qs, quote
 
 from fastapi import APIRouter, Depends, Request
@@ -20,7 +20,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 
 from .. import audit, db
 from ..providers import phone_digits
-from ..security import get_db
+from ..security import client_ip, get_db
 from ..services import base_url, insert_entity
 
 router = APIRouter(include_in_schema=False)
@@ -203,8 +203,36 @@ def _card(token: str, pid: str, p: dict, pct: int, filt: str) -> str:
             f'<a class="btn" href="/c/{quote(token)}/quero/{quote(pid)}" rel="nofollow">{WA_ICON} Garanta o seu</a></article>')
 
 
+# ---------------------------------------------------------------- limite de acessos
+# Robôs não inflam os números: cada pessoa (IP) conta uma visita por campanha a cada 12 h, prévias de link
+# (WhatsApp, Facebook, buscadores) não contam, e quem passa do limite recebe "muitos acessos".
+BOT_MARKERS = ("bot", "crawl", "spider", "slurp", "preview", "facebookexternalhit", "whatsapp", "telegram",
+               "curl", "wget", "python", "headless")
+COUNT_TTL = 12 * 3600
+
+
+def _is_bot(request: Request) -> bool:
+    ua = request.headers.get("user-agent", "").lower()
+    return not ua or any(m in ua for m in BOT_MARKERS)
+
+
+def _allow(request: Request, bucket: str, limit: int, window: int) -> bool:
+    return request.app.state.public_limiter.allow(f"{bucket}:{client_ip(request)}", limit, window)
+
+
+def _counts(request: Request, key: str) -> bool:
+    """True quando este acesso deve entrar na contagem (pessoa real, primeira vez no prazo)."""
+    return not _is_bot(request) and request.app.state.public_limiter.first(f"{key}:{client_ip(request)}", COUNT_TTL)
+
+
+def _too_many() -> HTMLResponse:
+    return _closed({"name": "", "logo": "", "address": "", "whatsapp": ""}, {}, 429, "Muitos acessos em pouco tempo", "Aguarde um minuto e tente de novo.")
+
+
 @router.get("/c/{token}", response_class=HTMLResponse)
 def campaign_page(token: str, request: Request, conn: sqlite3.Connection = Depends(get_db)) -> HTMLResponse:
+    if not _allow(request, "c", 60, 60):
+        return _too_many()
     row = _load(conn, token)
     if not row:
         return _closed({"name": "", "logo": "", "address": "", "whatsapp": ""}, {}, 404, "Campanha não encontrada", "Confira o link que você recebeu.")
@@ -256,14 +284,17 @@ def campaign_page(token: str, request: Request, conn: sqlite3.Connection = Depen
     og_img = next((_img(p.get("photo")) for _, p in products if not _img(p.get("photo")).startswith("data:")), HERO)
     meta = _og(request, f"{title} — {pct}% de desconto",
                f'{shop["name"]}: {count} com {pct}% de desconto{f" até {_br_date(valid)}" if valid else ""}. Toque e garanta o seu.', og_img)
-    with db.tx(conn):
-        data["views"] = int(data.get("views") or 0) + 1
-        conn.execute("UPDATE campaigns SET data = ? WHERE id = ?", (db.dumps(data), row["id"]))
+    if _counts(request, f"view:{row['id']}"):
+        with db.tx(conn):
+            data["views"] = int(data.get("views") or 0) + 1
+            conn.execute("UPDATE campaigns SET data = ? WHERE id = ?", (db.dumps(data), row["id"]))
     return _page(title, body, meta=meta)
 
 
 @router.get("/c/{token}/quero/{product_id}")
-def campaign_click(token: str, product_id: str, conn: sqlite3.Connection = Depends(get_db)):
+def campaign_click(token: str, product_id: str, request: Request, conn: sqlite3.Connection = Depends(get_db)):
+    if not _allow(request, "c", 60, 60):
+        return _too_many()
     row = _load(conn, token)
     if not row:
         return RedirectResponse("/", status_code=303)
@@ -277,11 +308,12 @@ def campaign_click(token: str, product_id: str, conn: sqlite3.Connection = Depen
     thing = "nessa armação" if p.get("category") in GLASSES else "neste produto"
     text = (f"Olá! Tenho interesse {thing}: {p.get('name', '')} — {_money(_price(p.get('price') or 0, pct))} "
             f"({pct}% off na campanha \"{data.get('title', '')}\").")
-    with db.tx(conn):
-        clicks = dict(data.get("clicks") or {})
-        clicks[product_id] = int(clicks.get(product_id) or 0) + 1
-        data["clicks"] = clicks
-        conn.execute("UPDATE campaigns SET data = ? WHERE id = ?", (db.dumps(data), row["id"]))
+    if _counts(request, f"click:{row['id']}:{product_id}"):
+        with db.tx(conn):
+            clicks = dict(data.get("clicks") or {})
+            clicks[product_id] = int(clicks.get(product_id) or 0) + 1
+            data["clicks"] = clicks
+            conn.execute("UPDATE campaigns SET data = ? WHERE id = ?", (db.dumps(data), row["id"]))
     return RedirectResponse(f"https://wa.me/{wa}?text={quote(text)}", status_code=303)
 
 
@@ -341,6 +373,15 @@ def _survey_msg(shop: dict, status: int, title: str, msg: str, emoji: str = "") 
     return _page(title, _survey_shell(shop, title, shop["name"], inner), status, csp=SURVEY_CSP)
 
 
+def _expiry_label(v: str) -> str:
+    if "T" in (v or ""):
+        try:
+            return datetime.fromisoformat(v).astimezone().strftime("%d/%m/%Y, às %H:%M")
+        except ValueError:
+            return ""
+    return _br_date(v or "")
+
+
 def _survey_form(token: str, shop: dict, first: str, product: str, expires: str, values: dict, error: str = "") -> str:
     def radios(name: str, opts, cls: str = "") -> str:
         return "".join(f'<input type="radio" name="{name}" id="{name}{v}" value="{v}"{" checked" if values.get(name) == v else ""}>'
@@ -354,7 +395,7 @@ def _survey_form(token: str, shop: dict, first: str, product: str, expires: str,
              f'<div class="q"><label class="ql" for="comment">Quer contar algo para a loja?</label>'
              f'<textarea id="comment" name="comment" maxlength="1000" placeholder="Elogio, dúvida ou algo que está incomodando">{E(values.get("comment", ""))}</textarea></div>'
              f'<button class="send" type="submit">Enviar respostas</button>'
-             f'<p class="note">Leva menos de 1 minuto. Link válido até {_br_date(expires)}.</p></form>')
+             f'<p class="note">Leva menos de 1 minuto. Link válido até {_expiry_label(expires)}.</p></form>')
     title = f"Olá, {first}!" if first else "Olá!"
     sub = f"Como está sendo sua experiência com {product}?" if product else "Como está sendo sua experiência com a sua compra?"
     return _survey_shell(shop, title, sub, inner)
@@ -368,6 +409,17 @@ def _survey_ctx(conn: sqlite3.Connection, row) -> tuple[dict, dict, str]:
     return data, shop, first
 
 
+def _survey_expired(data: dict) -> bool:
+    """Link vale exatamente 7 dias a partir do envio (instante gravado em UTC)."""
+    ts = data.get("expiresAtTs")
+    if ts:
+        try:
+            return datetime.now(timezone.utc) >= datetime.fromisoformat(ts)
+        except ValueError:
+            return True
+    return bool(data.get("expiresAt")) and data["expiresAt"] < date.today().isoformat()
+
+
 def _survey_state(conn: sqlite3.Connection, token: str):
     """Retorna (row, data, shop, first) ou uma página pronta de erro/encerrada."""
     row = _load_survey(conn, token)
@@ -377,18 +429,20 @@ def _survey_state(conn: sqlite3.Connection, token: str):
     data, shop, first = _survey_ctx(conn, row)
     if data.get("status") == "respondida":
         return _survey_msg(shop, 200, "Resposta recebida", "Obrigado! Sua resposta já foi registrada e a loja vai acompanhar.", "💛")
-    if data.get("expiresAt") and data["expiresAt"] < date.today().isoformat():
+    if _survey_expired(data):
         return _survey_msg(shop, 410, "Esta pesquisa expirou", "O prazo de 7 dias terminou. Se algo não estiver bem, fale direto com a loja.")
     return row, data, shop, first
 
 
 @router.get("/p/{token}", response_class=HTMLResponse)
-def survey_page(token: str, conn: sqlite3.Connection = Depends(get_db)) -> HTMLResponse:
+def survey_page(token: str, request: Request, conn: sqlite3.Connection = Depends(get_db)) -> HTMLResponse:
+    if not _allow(request, "p", 30, 60):
+        return _too_many()
     st = _survey_state(conn, token)
     if isinstance(st, HTMLResponse):
         return st
     row, data, shop, first = st
-    return _page("Pesquisa de satisfação", _survey_form(token, shop, first, data.get("product", ""), data.get("expiresAt", ""), {}),
+    return _page("Pesquisa de satisfação", _survey_form(token, shop, first, data.get("product", ""), data.get("expiresAtTs") or data.get("expiresAt", ""), {}),
                  csp=SURVEY_CSP)
 
 
@@ -402,6 +456,8 @@ def _sentiment(rating: int, ans: dict) -> str:
 
 @router.post("/p/{token}", response_class=HTMLResponse)
 async def survey_submit(token: str, request: Request, conn: sqlite3.Connection = Depends(get_db)) -> HTMLResponse:
+    if not _allow(request, "p-send", 10, 600):
+        return _too_many()
     st = _survey_state(conn, token)
     if isinstance(st, HTMLResponse):
         return st
@@ -413,7 +469,7 @@ async def survey_submit(token: str, request: Request, conn: sqlite3.Connection =
         values[k] = form.get(k, "") if form.get(k, "") in LABELS[k] else ""
     values["comment"] = form.get("comment", "").strip()[:1000]
     if values["rating"] not in {"1", "2", "3", "4", "5"}:
-        page = _survey_form(token, shop, first, data.get("product", ""), data.get("expiresAt", ""), values,
+        page = _survey_form(token, shop, first, data.get("product", ""), data.get("expiresAtTs") or data.get("expiresAt", ""), values,
                             "Escolha uma nota de 1 a 5 para a sua experiência.")
         return _page("Pesquisa de satisfação", page, 422, csp=SURVEY_CSP)
     rating = int(values["rating"])

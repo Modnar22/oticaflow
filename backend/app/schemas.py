@@ -356,6 +356,7 @@ class SurveyIn(Base):
     # definidos pelo servidor
     token: Text = ""
     expiresAt: IsoDate = ""
+    expiresAtTs: Text = ""  # instante exato (UTC) em que o link deixa de funcionar
     status: Literal["pendente", "respondida"] = "pendente"
     rating: Annotated[int, Field(ge=0, le=5)] = 0
     answers: dict[str, str] = Field(default_factory=dict)

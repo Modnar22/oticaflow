@@ -1234,5 +1234,16 @@ export default {
   'Pesquisa de satisfação com validade de 7 dias': 'Encuesta de satisfacción válida por 7 días',
   'Pesquisa pós-venda': 'Encuesta posventa',
   'Check-in neutro': 'Check-in neutro',
-  'Neutro': 'Neutro'
+  'Neutro': 'Neutro',
+
+  /* ---------------- painel e funil ---------------- */
+  'Clientes que receberam lembrete': 'Clientes que recibieron recordatorio',
+  'Voltaram à loja': 'Volvieron a la tienda',
+  'Compraram depois do lembrete': 'Compraron después del recordatorio',
+  'Clientes que receberam lembrete, voltaram e compraram': 'Clientes que recibieron recordatorio, volvieron y compraron',
+  'dos clientes que receberam lembrete, compraram depois:': 'de los clientes que recibieron recordatorio, compraron después:',
+  'vs. {n} no mês anterior': 'vs. {n} el mes anterior',
+  'Mensagens enviadas neste mês': 'Mensajes enviados este mes',
+  'Nenhum disparo neste mês': 'Ningún envío este mes',
+  'Últimas 8 semanas': 'Últimas 8 semanas'
 };

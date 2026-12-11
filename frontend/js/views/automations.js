@@ -23,7 +23,7 @@ export function renderAutomations() {
     <div class="auto-top"><span class="auto-icon ${a.tone}"><svg class="icon"><use href="#${a.icon}"></use></svg></span><span style="display:flex;align-items:center;gap:8px">${a.on ? '' : `<span class="badge badge-danger">${t('Pausada')}</span>`}<button type="button" class="toggle ${a.on ? 'on' : ''}" data-toggle="${esc(a.id)}" aria-label="${esc(a.on ? t('Pausar {titulo}', { titulo: a.title }) : t('Ativar {titulo}', { titulo: a.title }))}" aria-pressed="${a.on}"></button></span></div>
     <h3>${esc(a.title)}</h3><p>${esc(a.desc)}</p>
     <div class="auto-steps">${a.steps.map((s, i) => `${i ? '<span class="auto-step-arrow">›</span>' : ''}<span class="auto-step">${esc(s)}</span>`).join('')}</div>
-    <div class="auto-foot"><span>Gatilho: <strong>${esc(a.trigger)}</strong></span><span class="badge badge-neutral" style="font-size:9px">${esc(automationResult(a))}</span></div>
+    <div class="auto-foot"><span>Gatilho: <strong>${esc(a.trigger)}</strong></span><span class="badge badge-neutral" style="font-size:11px">${esc(automationResult(a))}</span></div>
   </div>`).join('');
 }
 async function toggleAutomation(id) {

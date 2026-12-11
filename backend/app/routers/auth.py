@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 
 from .. import audit, db
 from ..schemas import LoginIn, SetupIn
-from ..security import (Ctx, create_session, dummy_verify, get_db, hash_password, resolve_ctx, session_ctx,
+from ..security import (Ctx, client_ip, create_session, dummy_verify, get_db, hash_password, resolve_ctx, session_ctx,
                         sha256_hex, verify_password)
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -31,7 +31,7 @@ def _set_cookie(request: Request, response: Response, token: str) -> None:
 
 
 def _ip(request: Request) -> str:
-    return request.client.host if request.client else ""
+    return client_ip(request)
 
 
 @router.get("/status")
@@ -64,7 +64,7 @@ def setup(body: SetupIn, request: Request, response: Response, conn: sqlite3.Con
 @router.post("/login")
 def login(body: LoginIn, request: Request, response: Response, conn: sqlite3.Connection = Depends(get_db)) -> dict:
     limiter = request.app.state.login_limiter
-    ip = request.client.host if request.client else "?"
+    ip = client_ip(request)
     keys = (f"ip:{ip}", f"email:{body.email.lower()}")
     if limiter.blocked(*keys):
         raise HTTPException(429, "Muitas tentativas de login. Aguarde alguns minutos e tente novamente.")

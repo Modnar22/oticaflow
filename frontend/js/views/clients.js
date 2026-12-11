@@ -42,7 +42,7 @@ export function renderClients() {
     const due = ev ? `<span class="reminder-date ${diffDays(ev.date) <= 0 ? 'late' : diffDays(ev.date) <= 7 ? 'soon' : ''}">${fmt(ev.date)}</span><small style="display:block;color:var(--muted-2)">${esc(ev.type)} • ${relLabel(ev.date)}</small>` : '—';
     return `<tr data-client="${esc(c.id)}" style="cursor:pointer">
       <td><div class="client-cell"><div class="avatar ${esc(c.tone)}">${esc(initials(c.name))}</div><div><strong>${esc(c.name)}</strong>${optedOut(c) ? ` <span class="badge badge-neutral" title="${esc(t('Pediu para não receber mensagens de marketing (LGPD)'))}">${t('Sem marketing')}</span>` : ''}<small>${esc([c.city, c.uf].filter(Boolean).join(' / ') || '—')} • WhatsApp</small></div></div></td>
-      <td><strong style="color:var(--ink);font-size:11px">${esc(c.product)}</strong><small style="display:block;color:var(--muted);font-size:10px">${esc(c.type)}</small></td>
+      <td><strong style="color:var(--ink);font-size:11px">${esc(c.product)}</strong><small style="display:block;color:var(--muted);font-size:11px">${esc(c.type)}</small></td>
       <td>${c.purchaseDate ? fmt(c.purchaseDate) : '—'}</td><td>${c.rxExpiry ? fmt(c.rxExpiry) : '—'}</td><td>${due}</td>
       <td><span class="badge ${st.cls}">${st.label}</span></td>
       <td><button type="button" class="row-action" title="Ver detalhes" aria-label="${esc(t('Ver detalhes de {nome}', { nome: c.name }))}"><svg class="icon"><use href="#i-chevron-right"></use></svg></button></td></tr>`;
@@ -51,7 +51,6 @@ export function renderClients() {
   $('#statTotal').textContent = all.length;
   $('#statLenses').textContent = all.filter((c) => c.type === 'Lentes de contato').length;
   $('#statRx').textContent = all.filter((c) => { if (!c.rxExpiry) return false; const n = diffDays(shiftIso(c.rxExpiry, -30)); return n >= 0 && n <= 30; }).length;
-  $('#statWa').textContent = all.filter((c) => c.channel === 'whatsapp').length;
   renderKpis();
 }
 

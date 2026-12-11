@@ -1234,5 +1234,16 @@ export default {
   'Pesquisa de satisfação com validade de 7 dias': 'Satisfaction survey valid for 7 days',
   'Pesquisa pós-venda': 'Post-sale survey',
   'Check-in neutro': 'Neutral check-in',
-  'Neutro': 'Neutral'
+  'Neutro': 'Neutral',
+
+  /* ---------------- painel e funil ---------------- */
+  'Clientes que receberam lembrete': 'Customers who got a reminder',
+  'Voltaram à loja': 'Came back to the store',
+  'Compraram depois do lembrete': 'Bought after the reminder',
+  'Clientes que receberam lembrete, voltaram e compraram': 'Customers who got a reminder, came back and bought',
+  'dos clientes que receberam lembrete, compraram depois:': 'of customers who got a reminder, bought afterwards:',
+  'vs. {n} no mês anterior': 'vs. {n} last month',
+  'Mensagens enviadas neste mês': 'Messages sent this month',
+  'Nenhum disparo neste mês': 'No messages sent this month',
+  'Últimas 8 semanas': 'Last 8 weeks'
 };

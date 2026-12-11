@@ -23,7 +23,9 @@ class Settings:
     secret_key: str | None
     demo_providers: bool
     public_url: str | None
+    trust_proxy: bool = False
     session_days: int = 7
+    session_idle_hours: int = 8  # sem uso por esse tempo, a sessão expira e pede login de novo
     max_upload_bytes: int = 2 * 1024 * 1024
     cookie_name: str = "oticaflow_session"
     login_max_failures: int = 5
@@ -48,4 +50,7 @@ def load_settings() -> Settings:
         secret_key=os.environ.get("OTICAFLOW_SECRET_KEY") or None,
         demo_providers=_flag("OTICAFLOW_DEMO_PROVIDERS"),
         public_url=(os.environ.get("OTICAFLOW_PUBLIC_URL") or "").rstrip("/") or None,
+        # Atrás de um proxy (nginx, Cloudflare), o IP real do visitante vem no X-Forwarded-For.
+        trust_proxy=_flag("OTICAFLOW_TRUST_PROXY"),
+        session_idle_hours=int(os.environ.get("OTICAFLOW_SESSION_IDLE_HOURS") or 8),
     )

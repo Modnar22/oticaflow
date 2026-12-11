@@ -179,28 +179,28 @@
             <div class="kpi-top"><span class="kpi-icon blue"><svg class="icon"><use href="#i-trending"></use></svg></span><span class="kpi-delta up" id="deltaRevenue"><svg class="icon"><use href="#i-arrow-up-right"></use></svg> —</span></div>
             <span class="kpi-label">Receita recuperada no mês</span>
             <strong class="kpi-value" id="kpiRecovered">—</strong>
-            <div class="sparkline"><svg viewBox="0 0 120 32" preserveAspectRatio="none"><path d="M0 26 C12 24 16 18 28 20 S44 28 56 18 S72 22 84 12 S102 16 120 4" fill="none" stroke="#2563eb" stroke-width="2.5" stroke-linecap="round"/></svg></div>
+            <div class="sparkline" title="Últimas 8 semanas"><svg viewBox="0 0 120 32" preserveAspectRatio="none"><path id="sparkRevenue" d="M0 30 L120 30" fill="none" stroke="#2563eb" stroke-width="2.5" stroke-linecap="round"/></svg></div>
             <span class="kpi-foot" id="footRevenue">—</span>
           </div>
           <div class="kpi card">
             <div class="kpi-top"><span class="kpi-icon cyan"><svg class="icon"><use href="#i-send"></use></svg></span><span class="kpi-delta up" id="deltaSent"><svg class="icon"><use href="#i-arrow-up-right"></use></svg> —</span></div>
             <span class="kpi-label">Lembretes disparados no mês</span>
             <strong class="kpi-value" id="kpiSent">—</strong>
-            <div class="sparkline"><svg viewBox="0 0 120 32" preserveAspectRatio="none"><path d="M0 28 C14 22 20 26 32 18 S48 12 60 16 S76 8 88 12 S106 6 120 6" fill="none" stroke="#06b6d4" stroke-width="2.5" stroke-linecap="round"/></svg></div>
+            <div class="sparkline" title="Últimas 8 semanas"><svg viewBox="0 0 120 32" preserveAspectRatio="none"><path id="sparkSent" d="M0 30 L120 30" fill="none" stroke="#06b6d4" stroke-width="2.5" stroke-linecap="round"/></svg></div>
             <span class="kpi-foot" id="footSent">—</span>
           </div>
           <div class="kpi card">
             <div class="kpi-top"><span class="kpi-icon green"><svg class="icon"><use href="#i-target"></use></svg></span><span class="kpi-delta up" id="deltaReturn"><svg class="icon"><use href="#i-arrow-up-right"></use></svg> —</span></div>
             <span class="kpi-label">Taxa de retorno</span>
             <strong class="kpi-value" id="kpiReturn">—</strong>
-            <div class="sparkline"><svg viewBox="0 0 120 32" preserveAspectRatio="none"><path d="M0 24 C18 24 24 16 36 18 S52 22 64 14 S80 18 92 10 S108 12 120 8" fill="none" stroke="#10b981" stroke-width="2.5" stroke-linecap="round"/></svg></div>
+            <div class="sparkline" title="Últimas 8 semanas"><svg viewBox="0 0 120 32" preserveAspectRatio="none"><path id="sparkReturn" d="M0 30 L120 30" fill="none" stroke="#10b981" stroke-width="2.5" stroke-linecap="round"/></svg></div>
             <span class="kpi-foot" id="footReturn">—</span>
           </div>
           <div class="kpi card">
             <div class="kpi-top"><span class="kpi-icon red"><svg class="icon"><use href="#i-alert"></use></svg></span><span class="kpi-delta down">precisa de você</span></div>
             <span class="kpi-label">Clientes em atenção</span>
             <strong class="kpi-value" id="kpiRisk">—</strong>
-            <div class="sparkline"><svg viewBox="0 0 120 32" preserveAspectRatio="none"><path d="M0 8 C16 10 22 18 34 14 S50 6 62 16 S78 26 90 20 S106 24 120 26" fill="none" stroke="#ef4444" stroke-width="2.5" stroke-linecap="round"/></svg></div>
+            <div class="sparkline" title="Últimas 8 semanas"><svg viewBox="0 0 120 32" preserveAspectRatio="none"><path id="sparkRisk" d="M0 30 L120 30" fill="none" stroke="#ef4444" stroke-width="2.5" stroke-linecap="round"/></svg></div>
             <span class="kpi-foot" id="footRisk">—</span>
           </div>
         </div>
@@ -216,9 +216,9 @@
           </div>
 
           <div class="card funnel-card">
-            <div class="card-head"><div><h3>Funil de recuperação</h3><p>Do lembrete enviado à compra registrada</p></div><span class="badge badge-info"><svg class="icon"><use href="#i-activity"></use></svg> Ao vivo</span></div>
+            <div class="card-head"><div><h3>Funil de recuperação</h3><p>Clientes que receberam lembrete, voltaram e compraram</p></div><span class="badge badge-info"><svg class="icon"><use href="#i-activity"></use></svg> Ao vivo</span></div>
             <div class="funnel" id="funnel"></div>
-            <div class="funnel-insight"><span class="insight-icon"><svg class="icon"><use href="#i-info"></use></svg></span><p><strong>Conversão:</strong> compras registradas por lembrete enviado: <b id="funnelInsight">—</b>. Conta como recuperada a venda cuja origem é um lembrete ou campanha (a origem é sugerida na venda).</p></div>
+            <div class="funnel-insight"><span class="insight-icon"><svg class="icon"><use href="#i-info"></use></svg></span><p><strong>Conversão:</strong> dos clientes que receberam lembrete, compraram depois: <b id="funnelInsight">—</b>. Conta como recuperada a venda cuja origem é um lembrete ou campanha (a origem é sugerida na venda).</p></div>
           </div>
         </div>
 
@@ -258,11 +258,10 @@
           <div><span class="eyebrow">BASE DE CLIENTES</span><h1>Clientes</h1><p>Cadastre compras, receitas e acompanhe cada relacionamento.</p></div>
           <div class="head-actions"><button class="btn btn-ghost" id="importClients"><svg class="icon"><use href="#i-upload"></use></svg> Importar clientes</button><button class="btn btn-ghost" id="exportClients"><svg class="icon"><use href="#i-download"></use></svg> Exportar CSV</button><button class="btn btn-primary" data-action="new-client"><svg class="icon"><use href="#i-plus"></use></svg> Novo cliente</button></div>
         </div>
-        <div class="mini-stats">
+        <div class="mini-stats mini-stats-3">
           <div class="card mini-stat"><span>Total de clientes</span><strong id="statTotal">0</strong><small>base ativa</small></div>
           <div class="card mini-stat"><span>Com lentes de contato</span><strong id="statLenses">0</strong><small>reposição periódica</small></div>
           <div class="card mini-stat"><span>Receitas vencendo</span><strong id="statRx">0</strong><small>próximos 30 dias</small></div>
-          <div class="card mini-stat"><span>WhatsApp preferido</span><strong id="statWa">0</strong><small>canal principal</small></div>
         </div>
         <div class="card table-card">
           <div class="table-toolbar">

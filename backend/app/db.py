@@ -176,6 +176,10 @@ def init_db(path: Path) -> None:
         conn.executescript(SCHEMA)
         for t in ENTITY_TABLES:
             conn.executescript(ENTITY_SCHEMA.format(t=t))
+        # migração: último uso da sessão (para expirar por inatividade)
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(sessions)")}
+        if "last_seen_at" not in cols:
+            conn.execute("ALTER TABLE sessions ADD COLUMN last_seen_at TEXT")
     finally:
         conn.close()
 

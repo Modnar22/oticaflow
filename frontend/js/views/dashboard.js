@@ -2,7 +2,7 @@
 import { $, $$, esc } from '../core/dom.js';
 import { addDays, diffDays, fmt, getToday, iso, monthKey, relLabel } from '../core/dates.js';
 import { t, locale } from '../core/i18n.js';
-import { initials, money, money2, pctChange, pctLabel } from '../core/format.js';
+import { initials, money, money2, moneyShort, pctChange, pctLabel } from '../core/format.js';
 import { api } from '../data/api.js';
 import { state } from '../data/state.js';
 import { CATEGORY_IMAGES } from '../domain/catalog.js';
@@ -10,7 +10,7 @@ import { resolveChannel } from '../domain/channels.js';
 import { activeAlerts, alertAgo, clientEvents, findClient } from '../domain/events.js';
 import {
   currentRange, messageDispatches, monthRevenue, monthlyLimit, returnStats, revenueBuckets,
-  revenueEntries, sentThisMonth, totalSent, recoveredPurchases } from '../domain/metrics.js';
+  revenueEntries, sentThisMonth, totalSent, recoveredPurchases, weeklySeries } from '../domain/metrics.js';
 import { automationList, isAutomationOn, owned, us } from '../domain/session.js';
 import { onViewEnter } from '../ui/nav.js';
 import { onLayoutChange } from '../ui/sidebar.js';
@@ -62,16 +62,17 @@ function renderKpiCards() {
   deltaEl($('#deltaSent'), pctChange(sentMonth, sentPrev), '', sentPrev > 0);
   deltaEl($('#deltaReturn'), Math.round((returnRate - previousRate) * 10) / 10, ' p.p.', previousRate > 0);
   $('#footRevenue').textContent = revPrev > 0 ? (Number(settings.revenuePrevious) ? t('vs. {valor} no período anterior', { valor: money(revPrev) }) : t('vs. {valor} no mês anterior', { valor: money(revPrev) })) : t('Compras registradas neste mês');
-  $('#footSent').textContent = dispatches.length ? t('{n} disparos pelo WhatsApp', { n: dispatches.length }) : t('Nenhum disparo registrado');
+  $('#footSent').textContent = sentPrev > 0 ? t('vs. {n} no mês anterior', { n: sentPrev }) : sentMonth ? t('Mensagens enviadas neste mês') : t('Nenhum disparo neste mês');
   $('#footReturn').textContent = returned === 1 ? t('{n} cliente voltou à loja', { n: returned }) : t('{n} clientes voltaram à loja', { n: returned });
   $('#footRisk').textContent = isAutomationOn('checkin') ? t('{n} check-ins com desconforto', { n: alerts.length }) : t('Check-in pausado: alertas suspensos');
 
+  renderSparks();
   const buckets = revenueBuckets();
   $('#chartTotal').textContent = money(buckets.reduce((a, b) => a + b, 0));
   const chartDelta = $('#chartDelta');
   if (chartDelta) { chartDelta.classList.remove('up', 'down'); chartDelta.classList.add('neutral'); chartDelta.textContent = currentRange() === '30 dias' ? 'últimos 30 dias' : 'últimas 8 semanas'; }
-  const purchases = recoveredPurchases().length;
-  const conv = dispatches.length ? Math.round(purchases / dispatches.length * 1000) / 10 : 0;
+  const f = funnelSets();
+  const conv = f.reached.size ? Math.round(f.buyerIds.size / f.reached.size * 1000) / 10 : 0;
   $('#funnelInsight').textContent = conv.toLocaleString(locale(), { maximumFractionDigits: 1 }) + '%';
 
   $('#todayLabel').textContent = new Date().toLocaleDateString(locale(), { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' }).toUpperCase();
@@ -79,6 +80,21 @@ function renderKpiCards() {
   const last = dispatches[0];
   $('#heroFloatTitle').textContent = last ? t('Último disparo') : t('Nenhum disparo ainda');
   $('#heroFloatText').textContent = last ? `${last.client} • ${last.channel}` : 'Use o simulador para começar';
+}
+
+/* Mini-gráficos dos cards: últimas 8 semanas com dados reais. */
+function sparkPath(data) {
+  const max = Math.max(...data, 0);
+  return data.map((v, i) => `${i ? 'L' : 'M'}${Math.round(i * 120 / 7)} ${max ? Math.round(29 - (v / max) * 25) : 29}`).join(' ');
+}
+function renderSparks() {
+  const series = {
+    sparkRevenue: weeklySeries(revenueEntries().map((e) => ({ date: e.date, value: e.amount }))),
+    sparkSent: weeklySeries(messageDispatches().map((d) => ({ date: d.date }))),
+    sparkReturn: weeklySeries(recoveredPurchases().map((p) => ({ date: p.date }))),
+    sparkRisk: weeklySeries(owned(state.checkins).filter((k) => k.sentiment === 'negative').map((k) => ({ date: k.date }))),
+  };
+  Object.entries(series).forEach(([id, data]) => { const p = $('#' + id); if (p) p.setAttribute('d', sparkPath(data)); });
 }
 
 /* Contadores do menu, card lateral e uso do limite mensal. */
@@ -121,22 +137,28 @@ export function renderBars(range = currentRange()) {
   const data = revenueBuckets(range);
   const labels = weekly ? ['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7', 'S8'] : Array.from({ length: 8 }, (_, i) => fmt(iso(addDays(-(7 - i) * 4))));
   const max = Math.max(...data, 1);
-  $('#barsChart').innerHTML = data.map((v, i) => `<div class="bar-col"><div class="bar ${i === data.length - 1 ? 'current' : ''}" style="height:${v ? Math.max(2, Math.round(v / max * 100)) : 0}%" title="${money(v)}"></div><span class="bar-label">${esc(labels[i])}</span></div>`).join('');
+  $('#barsChart').innerHTML = data.map((v, i) => `<div class="bar-col"><span class="bar-value">${v ? esc(moneyShort(v)) : ''}</span><div class="bar ${i === data.length - 1 ? 'current' : ''}" style="height:${v ? Math.max(2, Math.round(v / max * 74)) : 0}%" title="${money(v)}"></div><span class="bar-label">${esc(labels[i])}</span></div>`).join('');
   $$('#chartRange button').forEach((b) => b.classList.toggle('active', b.textContent.trim() === range));
   const sub = $('#chartSub'); if (sub) sub.textContent = weekly ? 'Compras registradas nas últimas 8 semanas' : 'Compras registradas nos últimos 30 dias';
   const total = $('#chartTotal'); if (total) total.textContent = money(data.reduce((a, b) => a + b, 0));
   const delta = $('#chartDelta'); if (delta) delta.textContent = weekly ? 'últimas 8 semanas' : 'últimos 30 dias';
 }
 
+/* Funil: cada etapa é um subconjunto da anterior (clientes alcançados → voltaram → compraram). */
+function funnelSets() {
+  const reached = new Set(messageDispatches().map((d) => d.clientId).filter(Boolean));
+  const buyerIds = new Set(recoveredPurchases().map((p) => p.clientId).filter((id) => reached.has(id)));
+  const back = new Set(owned(state.clients).filter((c) => reached.has(c.id) && (c.returned || buyerIds.has(c.id))).map((c) => c.id));
+  return { reached, back, buyerIds };
+}
+
 export function renderFunnel() {
-  const sent = totalSent();
-  const total = Math.max(1, sent);
-  const { returned } = returnStats();
-  const buyers = new Set(owned(state.purchases).map((p) => p.clientId)).size;
+  const { reached, back, buyerIds } = funnelSets();
+  const total = Math.max(1, reached.size);
   const rows = [
-    ['Lembretes enviados', sent, 100, themeColor('--primary')],
-    ['Clientes que retornaram', returned, Math.round(returned / total * 100), '#8b5cf6'],
-    ['Clientes com compra registrada', buyers, Math.round(buyers / total * 100), '#10b981']
+    ['Clientes que receberam lembrete', reached.size, 100, themeColor('--primary')],
+    ['Voltaram à loja', back.size, Math.round(back.size / total * 100), '#8b5cf6'],
+    ['Compraram depois do lembrete', buyerIds.size, Math.round(buyerIds.size / total * 100), '#10b981']
   ];
   $('#funnel').innerHTML = rows.map(([label, value, pct, color]) => `<div class="funnel-row"><div class="funnel-row-top"><span>${label}</span><b>${value}</b></div><div class="funnel-bar"><span style="width:${Math.max(2, pct)}%;background:linear-gradient(90deg,${color}99,${color})"></span></div></div>`).join('');
 }

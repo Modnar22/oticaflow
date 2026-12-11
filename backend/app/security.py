@@ -134,6 +134,56 @@ class LoginRateLimiter:
                 self._hits.pop(k, None)
 
 
+def client_ip(request: Request) -> str:
+    """IP do visitante. O X-Forwarded-For só vale com OTICAFLOW_TRUST_PROXY (senão qualquer um o falsificaria)."""
+    settings = getattr(request.app.state, "settings", None)
+    if settings is not None and settings.trust_proxy:
+        fwd = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+        if fwd:
+            return fwd[:64]
+    return request.client.host if request.client else "?"
+
+
+class HitLimiter:
+    """Limite de acessos em memória para as páginas públicas (campanha e pesquisa).
+    allow(): no máximo `limit` acessos por chave dentro da janela. first(): True só no primeiro acesso
+    da chave dentro do prazo (usado para contar uma visita por pessoa, não cada recarga)."""
+
+    MAX_KEYS = 20_000
+
+    def __init__(self) -> None:
+        self._hits: dict[str, list[float]] = {}
+        self._seen: dict[str, float] = {}
+        self._lock = threading.Lock()
+
+    def _prune(self, now: float) -> None:
+        if len(self._hits) > self.MAX_KEYS:
+            self._hits = {k: v for k, v in self._hits.items() if v and now - v[-1] < 3600}
+        if len(self._seen) > self.MAX_KEYS:
+            self._seen = {k: t for k, t in self._seen.items() if t > now}
+
+    def allow(self, key: str, limit: int, window: int) -> bool:
+        now = time.monotonic()
+        with self._lock:
+            self._prune(now)
+            hits = [t for t in self._hits.get(key, []) if now - t < window]
+            if len(hits) >= limit:
+                self._hits[key] = hits
+                return False
+            hits.append(now)
+            self._hits[key] = hits
+            return True
+
+    def first(self, key: str, ttl: int) -> bool:
+        now = time.monotonic()
+        with self._lock:
+            self._prune(now)
+            if self._seen.get(key, 0) > now:
+                return False
+            self._seen[key] = now + ttl
+            return True
+
+
 # ---------------------------------------------------------------- contexto
 @dataclass
 class Ctx:
@@ -160,23 +210,31 @@ def create_session(conn: sqlite3.Connection, user_id: str, days: int) -> tuple[s
     token = new_token()
     expires = datetime.now(timezone.utc) + timedelta(days=days)
     conn.execute(
-        "INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?,?,?,?)",
-        (sha256_hex(token), user_id, db.now_iso(), expires.replace(microsecond=0).isoformat()),
+        "INSERT INTO sessions (token_hash, user_id, created_at, expires_at, last_seen_at) VALUES (?,?,?,?,?)",
+        (sha256_hex(token), user_id, db.now_iso(), expires.replace(microsecond=0).isoformat(), db.now_iso()),
     )
     return token, expires
 
 
-def _session_user(conn: sqlite3.Connection, token: str) -> sqlite3.Row | None:
+SEEN_EVERY = timedelta(minutes=5)  # grava o "último uso" no máximo a cada 5 min
+
+
+def _session_user(conn: sqlite3.Connection, token: str, idle_hours: int = 0) -> sqlite3.Row | None:
+    th = sha256_hex(token)
     row = conn.execute(
-        "SELECT u.id, u.shop_id, u.access, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id"
+        "SELECT u.id, u.shop_id, u.access, s.expires_at, s.last_seen_at FROM sessions s JOIN users u ON u.id = s.user_id"
         " WHERE s.token_hash = ?",
-        (sha256_hex(token),),
+        (th,),
     ).fetchone()
     if not row:
         return None
-    if datetime.fromisoformat(row["expires_at"]) < datetime.now(timezone.utc):
-        conn.execute("DELETE FROM sessions WHERE token_hash = ?", (sha256_hex(token),))
+    now = datetime.now(timezone.utc)
+    seen = datetime.fromisoformat(row["last_seen_at"]) if row["last_seen_at"] else None
+    if datetime.fromisoformat(row["expires_at"]) < now or (idle_hours and seen and now - seen > timedelta(hours=idle_hours)):
+        conn.execute("DELETE FROM sessions WHERE token_hash = ?", (th,))
         return None
+    if not seen or now - seen > SEEN_EVERY:
+        conn.execute("UPDATE sessions SET last_seen_at = ? WHERE token_hash = ?", (db.now_iso(), th))
     return row
 
 
@@ -198,7 +256,7 @@ def resolve_ctx(request: Request, conn: sqlite3.Connection) -> Ctx | None:
     token = request.cookies.get(request.app.state.settings.cookie_name)
     if not token:
         return None
-    row = _session_user(conn, token)
+    row = _session_user(conn, token, request.app.state.settings.session_idle_hours)
     if not row:
         return None
     return Ctx(row["id"], row["shop_id"], row["access"], "session")

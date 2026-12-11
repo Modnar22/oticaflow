@@ -142,7 +142,7 @@ principal e o aviso de envio bloqueado oferece "Abrir no WhatsApp".
 7. **Pós-venda:** registre um check-in negativo (vira alerta vermelho), um atendimento do Spa com venda e uma
    indicação; mostre Relatórios e a exportação CSV.
 8. **Equipe e segurança:** crie um atendente com senha em "Usuários e acessos", saia e entre como ele —
-   ele vê os dados da loja, mas não gerencia usuários nem integrações. Mostre `/docs` (API documentada).
+   ele vê os dados da loja, mas não gerencia usuários nem integrações. Mostre `/docs` (API documentada; abre só para um administrador logado).
 
 ## Limitações conhecidas
 

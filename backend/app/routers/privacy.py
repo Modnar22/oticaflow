@@ -8,12 +8,12 @@ from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field
 
 from .. import audit, db
-from ..security import Ctx, current_ctx, get_db, manager_ctx
+from ..security import Ctx, client_ip, current_ctx, get_db, manager_ctx
 from ..services import get_entity, row_to_entity
 
 router = APIRouter(prefix="/api", tags=["auditoria e LGPD"])
 
-CLIENT_DATA_TABLES = ("orders", "purchases", "dispatches", "alerts", "checkins", "referrals", "spa")
+CLIENT_DATA_TABLES = ("orders", "purchases", "dispatches", "alerts", "checkins", "referrals", "spa", "surveys")
 
 
 @router.get("/audit")
@@ -55,7 +55,7 @@ class AuditEventIn(BaseModel):
 def add_audit_event(body: AuditEventIn, request: Request, ctx: Ctx = Depends(current_ctx),
                     conn: sqlite3.Connection = Depends(get_db)) -> dict:
     audit.record(conn, ctx.shop_id, ctx.user_id, body.action, body.entity, body.entityId, body.summary,
-                 ip=request.client.host if request.client else "")
+                 ip=client_ip(request))
     return {"ok": True}
 
 
@@ -71,5 +71,5 @@ def export_client_data(client_id: str, request: Request, ctx: Ctx = Depends(mana
             f"SELECT * FROM {table} WHERE shop_id = ? AND client_id = ? ORDER BY created_at", (ctx.shop_id, client_id))]
     audit.record(conn, ctx.shop_id, ctx.user_id, "export", "clients", client_id,
                  f'Dados do cliente "{client.get("name", "")}" exportados (LGPD)',
-                 ip=request.client.host if request.client else "")
+                 ip=client_ip(request))
     return out

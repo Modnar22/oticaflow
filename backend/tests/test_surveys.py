@@ -48,12 +48,19 @@ def test_survey_positive_expired_and_unknown(client, app):
         assert anon.get("/p/naoexiste").status_code == 404
     assert client.get("/api/alerts").json() == []
     assert client.get("/api/checkins").json()[0]["sentiment"] == "positive"
-    # vencida
+    # link vence no instante exato: 7 dias depois do envio
     sv2, _ = make_survey(client)
+    from datetime import datetime, timezone
+    left = datetime.fromisoformat(sv2["expiresAtTs"]) - datetime.now(timezone.utc)
+    assert timedelta(days=6, hours=23, minutes=59) < left <= timedelta(days=7)
     import sqlite3, json
     with TestClient(app) as anon:
         conn = sqlite3.connect(app.state.settings.db_path)
         row = conn.execute("SELECT data FROM surveys WHERE id = ?", (sv2["id"],)).fetchone()
-        data = json.loads(row[0]); data["expiresAt"] = (date.today() - timedelta(days=1)).isoformat()
+        data = json.loads(row[0]); data["expiresAtTs"] = (datetime.now(timezone.utc) - timedelta(minutes=1)).isoformat()
         conn.execute("UPDATE surveys SET data = ? WHERE id = ?", (json.dumps(data), sv2["id"])); conn.commit(); conn.close()
-        assert anon.get(f"/p/{sv2['token']}").status_code == 410
+        expired = anon.get(f"/p/{sv2['token']}")
+        assert expired.status_code == 410 and "expirou" in expired.text and "<form" not in expired.text
+        # nem enviando a resposta direto ela é aceita
+        assert anon.post(f"/p/{sv2['token']}", data={"rating": "5"}).status_code == 410
+    assert client.get(f"/api/surveys/{sv2['id']}").json()["status"] == "pendente"

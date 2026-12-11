@@ -33,6 +33,19 @@ export function revenueBuckets(range = currentRange()) {
   });
   return buckets;
 }
+/* Soma por semana (8 semanas, a última é a atual): items = [{ date, value }]. */
+export function weeklySeries(items) {
+  const now = getToday();
+  const out = Array(8).fill(0);
+  items.forEach(({ date, value = 1 }) => {
+    if (!date) return;
+    const age = Math.floor((now - fromIso(String(date).slice(0, 10))) / DAY);
+    const idx = 7 - Math.floor(age / 7);
+    if (age >= 0 && idx >= 0 && idx < 8) out[idx] += Number(value) || 0;
+  });
+  return out;
+}
+
 export function returnStats() {
   const clients = owned(state.clients);
   const returned = clients.filter((c) => c.returned).length;

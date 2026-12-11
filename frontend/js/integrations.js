@@ -585,6 +585,8 @@ function injectSection() {
     '<div class="integ-notice hidden" id="integNotice" role="status" aria-live="polite"></div>',
     '<div class="integ-summary" id="integSummary" aria-live="polite"></div>',
     '<div class="integ-grid" id="integGrid"></div>',
+    '<details class="integ-advanced" id="integAdvanced">',
+    '  <summary><span><strong>Configurações avançadas</strong><small>Chaves de API e registro técnico de eventos. Só é preciso para integrar outros sistemas.</small></span>' + icon('chevron-down') + '</summary>',
     '<div class="card integ-panel" id="integKeysCard">',
     '  <div class="card-head"><div><h3 id="integKeysTitle">Chaves de API do ÓticaFlow</h3><p>Para sistemas externos consultarem clientes e criarem disparos. A chave completa aparece uma única vez.</p></div></div>',
     '  <form class="integ-keyform" id="integKeyForm" novalidate>',
@@ -602,7 +604,8 @@ function injectSection() {
     '    <div class="integ-events-tools"><label class="select-wrap">' + icon('filter') + '<span class="visually-hidden">Filtrar por provedor</span><select id="integEventFilter"></select></label>',
     '    <button class="icon-btn" type="button" id="integEventsRefresh" aria-label="Atualizar log de eventos" title="Atualizar">' + icon('refresh') + '</button></div></div>',
     '  <div class="integ-table-wrap"><table class="integ-table" aria-labelledby="integEventsTitle"><thead><tr><th scope="col">Quando</th><th scope="col">Provedor</th><th scope="col">Tipo</th><th scope="col">Status</th><th scope="col">Resumo</th></tr></thead><tbody id="integEventsBody"></tbody></table></div>',
-    '</div>'
+    '</div>',
+    '</details>'
   ].join('');
   main.appendChild(section);
   bindSectionEvents();

@@ -6,7 +6,7 @@ definidos dinamicamente por entidade (closures) e o FastAPI precisa das anotaç�
 import base64
 import re
 import secrets
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 import sqlite3
 from typing import Optional
 
@@ -17,14 +17,14 @@ from pydantic import ValidationError
 from .. import audit, db
 from ..schemas import (ENTITY_MODELS, ENTITY_PATCH_MODELS, AutomationPatch, ClientIn, SettingsPatch, UserCreate,
                        UserUpdate)
-from ..security import Ctx, admin_ctx, current_ctx, get_db, hash_password
+from ..security import Ctx, admin_ctx, current_ctx, get_db, hash_password, sha256_hex
 from ..services import (AUTOMATIONS, AUTOMATION_IDS, TRANSACTIONAL_AUTOMATIONS, automation_id, automation_paused, automation_title, client_opted_out, get_client, automation_states, emit_event, get_entity,
                         get_settings, insert_entity, month_dispatch_count, row_to_entity, save_settings,
                         update_entity)
 
 router = APIRouter(prefix="/api", tags=["dados"])
 
-CLIENT_LINKED = ("alerts", "checkins", "referrals", "purchases")
+CLIENT_LINKED = ("alerts", "checkins", "referrals", "purchases", "surveys")
 CREATE_EVENTS = {"dispatches": "dispatch.created", "alerts": "alert.created"}
 
 
@@ -245,7 +245,8 @@ def _prepare_campaign(conn: sqlite3.Connection, ctx: Ctx, data: dict, before: di
         data["sent"] = max(int(before.get("sent") or 0), int(data.get("sent") or 0))
 
 
-SURVEY_SERVER_FIELDS = ("token", "expiresAt", "status", "rating", "answers", "comment", "sentiment", "answeredAt", "checkinId")
+SURVEY_DAYS = 7
+SURVEY_SERVER_FIELDS = ("token", "expiresAt", "expiresAtTs", "status", "rating", "answers", "comment", "sentiment", "answeredAt", "checkinId")
 
 
 def _prepare_survey(conn: sqlite3.Connection, ctx: Ctx, data: dict, before: dict | None) -> None:
@@ -254,7 +255,9 @@ def _prepare_survey(conn: sqlite3.Connection, ctx: Ctx, data: dict, before: dict
                                                 (data["orderId"], ctx.shop_id)).fetchone():
         raise HTTPException(422, "Venda informada (orderId) não existe nesta loja.")
     if before is None:
-        data.update(token=secrets.token_urlsafe(16), expiresAt=(date.today() + timedelta(days=7)).isoformat(),
+        until = datetime.now(timezone.utc) + timedelta(days=SURVEY_DAYS)
+        data.update(token=secrets.token_urlsafe(16), expiresAt=until.astimezone().date().isoformat(),
+                    expiresAtTs=until.isoformat(timespec="seconds"),
                     status="pendente", rating=0, answers={}, comment="", sentiment="", answeredAt="", checkinId=None)
     else:
         for k in SURVEY_SERVER_FIELDS:
@@ -501,7 +504,7 @@ def get_user(user_id: str, ctx: Ctx = Depends(admin_ctx), conn: sqlite3.Connecti
 
 
 @router.patch("/users/{user_id}", tags=["users"])
-def patch_user(user_id: str, body: UserUpdate, ctx: Ctx = Depends(admin_ctx),
+def patch_user(user_id: str, body: UserUpdate, request: Request, ctx: Ctx = Depends(admin_ctx),
                conn: sqlite3.Connection = Depends(get_db)) -> dict:
     old = _user_out(_get_user(conn, ctx.shop_id, user_id))
     patch = body.model_dump(exclude_unset=True, exclude_none=True)
@@ -510,8 +513,10 @@ def patch_user(user_id: str, body: UserUpdate, ctx: Ctx = Depends(admin_ctx),
         raise HTTPException(409, "Você não pode remover o seu próprio acesso de administrador.")
     if "password" in patch:
         patch["password_hash"] = hash_password(patch.pop("password"))
-        if user_id != ctx.user_id:  # senha trocada pelo admin: derruba as sessões abertas desse usuário
-            conn.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
+        # Senha nova derruba as sessões abertas desse usuário em outros aparelhos.
+        # Se a pessoa trocou a própria senha, só a sessão atual (deste navegador) continua.
+        keep = request.cookies.get(request.app.state.settings.cookie_name) if user_id == ctx.user_id else None
+        conn.execute("DELETE FROM sessions WHERE user_id = ? AND token_hash != ?", (user_id, sha256_hex(keep) if keep else ""))
     if patch:
         sets = ", ".join(f"{k} = ?" for k in patch)
         try:
