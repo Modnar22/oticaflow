@@ -4,7 +4,9 @@ import { fmt, todayIso } from '../core/dates.js';
 import { t } from '../core/i18n.js';
 import { initials, money, toneFor } from '../core/format.js';
 import { api } from '../data/api.js';
-import { state } from '../data/state.js';
+import { isServer, state } from '../data/state.js';
+import { refreshCollections } from '../data/store.http.js';
+import { onViewEnter } from '../ui/nav.js';
 import { activeAlerts, alertAgo, findClient } from '../domain/events.js';
 import { isAutomationOn, owned } from '../domain/session.js';
 import { forceCloseModal, openModal } from '../ui/modal.js';
@@ -26,8 +28,9 @@ function alertCard(a) {
 function checkinItem(k, i) {
   const c = findClient(k.clientId);
   const pos = k.sentiment === 'positive';
-  const meta = `${t(c?.product || '')} • ${fmt(k.date || todayIso())}`;
-  return `<button type="button" class="positive-item positive-clickable" data-edit-checkin="${esc(k.id)}" title="Editar check-in"><div class="avatar ${toneFor(i)}">${esc(initials(c?.name || '?'))}</div><div><strong>${esc(t(c?.name || 'Cliente'))}</strong><p>${esc(meta)}</p></div><span class="badge ${pos ? 'badge-success' : 'badge-danger'}"><svg class="icon"><use href="#i-${pos ? 'check' : 'alert'}"></use></svg> ${esc(k.note || (pos ? t('Check-in positivo') : t('Check-in negativo')))}</span></button>`;
+  const neutral = k.sentiment === 'neutral';
+  const meta = `${k.source === 'pesquisa' ? `${t('Pesquisa pós-venda')} • ` : ''}${t(c?.product || '')} • ${fmt(k.date || todayIso())}`;
+  return `<button type="button" class="positive-item positive-clickable" data-edit-checkin="${esc(k.id)}" title="Editar check-in"><div class="avatar ${toneFor(i)}">${esc(initials(c?.name || '?'))}</div><div><strong>${esc(t(c?.name || 'Cliente'))}</strong><p>${esc(meta)}</p></div><span class="badge ${pos ? 'badge-success' : neutral ? 'badge-warn' : 'badge-danger'}"><svg class="icon"><use href="#i-${pos ? 'check' : 'alert'}"></use></svg> ${esc(k.note || (pos ? t('Check-in positivo') : neutral ? t('Check-in neutro') : t('Check-in negativo')))}</span></button>`;
 }
 
 export function renderAlerts() {
@@ -64,7 +67,7 @@ function openCheckinModal(id) {
 /* Check-in negativo gera (ou atualiza) um alerta vermelho; voltar a positivo remove o alerta ligado. */
 async function syncCheckinAlert(k) {
   const existing = state.alerts.find((a) => a.checkinId === k.id);
-  if (k.sentiment === 'negative') {
+  if (k.sentiment === 'negative' || (k.sentiment === 'neutral' && existing)) {
     if (!isAutomationOn('checkin')) return 'paused';
     const message = k.note || 'Cliente relatou desconforto no check-in de adaptação.';
     if (existing) { await api.alerts.update(existing.id, { message, clientId: k.clientId }); return 'updated'; }
@@ -110,7 +113,15 @@ async function resolveAlert(id) {
   renderAlerts(); renderClients(); renderNotifications(); toast('Alerta marcado como resolvido');
 }
 
+/* No servidor, ao abrir a tela busca as respostas novas da pesquisa pós-venda. */
+async function refreshAlerts() {
+  if (!isServer()) return;
+  try { await refreshCollections(['alerts', 'checkins', 'surveys']); } catch { return; }
+  renderAlerts(); renderNotifications();
+}
+
 export function bindAlerts() {
+  onViewEnter('alerts', refreshAlerts);
   // delegação: botões aparecem no painel e na tela de alertas
   document.addEventListener('click', (e) => {
     const call = e.target.closest('[data-call]');

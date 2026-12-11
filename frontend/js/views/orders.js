@@ -20,6 +20,7 @@ import { switchView } from '../ui/nav.js';
 import { toast, toastError } from '../ui/toast.js';
 import { fillClientPicker, fillProductPicker, findProduct } from './pickers.js';
 import { renderAll } from './render.js';
+import { sendSurvey, surveyForOrder, surveyOpen, surveyStatusLabel } from './surveys.js';
 
 let tab = 'abertas';
 let detailOrderId = null;
@@ -234,6 +235,11 @@ export function openOrderDetail(id) {
   $('#orderReceipt').hidden = cancelled;
   $('#orderReceiptWa').hidden = cancelled || !c;
   $('#orderNotify').hidden = o.status !== 'pronto' || !c;
+  const sv = surveyForOrder(o.id);
+  $('#orderSurvey').hidden = o.status !== 'entregue' || !c || sv?.status === 'respondida';
+  $('#orderSurvey').innerHTML = `<svg class="icon"><use href="#i-whatsapp"></use></svg> ${surveyOpen(sv) ? t('Reenviar pesquisa') : t('Enviar pesquisa')}`;
+  $('#orderSurveyStatus').textContent = surveyStatusLabel(o);
+  $('#orderSurveyStatus').hidden = !surveyStatusLabel(o);
   if (o.status === 'pronto') $('#orderNotify').innerHTML = `<svg class="icon"><use href="#i-whatsapp"></use></svg> ${o.readyNotifiedAt ? t('Avisar de novo') : t('Avisar cliente')}`;
   forceCloseModal();
   openModal('orderDetailModal');
@@ -251,6 +257,7 @@ async function advance() {
   renderAll();
   toast(t('OS #{n}: {etapa}.', { n: o.number, etapa: t(ORDER_STATUS[next].label) }));
   if (next === 'pronto') await notifyReady(updated, { auto: true });
+  if (next === 'entregue') await sendSurvey(updated, { auto: true });
   openOrderDetail(o.id);
 }
 
@@ -445,6 +452,7 @@ export function bindOrders() {
   $('#orderCancel').addEventListener('click', cancelOrder);
   $('#orderPrint').addEventListener('click', printOrder);
   $('#orderNotify').addEventListener('click', () => { const o = findOrder(detailOrderId); if (o) notifyReady(o); });
+  $('#orderSurvey').addEventListener('click', async () => { const o = findOrder(detailOrderId); if (o) { await sendSurvey(o); openOrderDetail(o.id); } });
   $('#orderPayForm').addEventListener('submit', receivePayment);
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-open-order]');

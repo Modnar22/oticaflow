@@ -1218,5 +1218,21 @@ export default {
   'Encerrar a campanha "{nome}"? Quem abrir o link verá que ela terminou.': 'End the campaign "{nome}"? Anyone opening the link will see it has ended.',
   'Campanha encerrada.': 'Campaign ended.',
   'Cole a mensagem em listas de transmissão, grupos ou no status do WhatsApp.': 'Paste the message in WhatsApp broadcast lists, groups or status.',
-  'CAMPANHA -{pct}%': 'CAMPAIGN -{pct}%'
+  'CAMPANHA -{pct}%': 'CAMPAIGN -{pct}%',
+
+  /* ---------------- campanhas da vitrine ---------------- */
+  'Idioma do sistema': 'System language',
+  'A automação "Check-in de adaptação" está pausada: a pesquisa pós-venda não foi enviada.': 'The "Adaptation check-in" automation is paused: the post-sale survey was not sent.',
+  'Modo demonstração: a pesquisa pós-venda só funciona com o servidor do ÓticaFlow ligado.': 'Demo mode: the post-sale survey only works with the ÓticaFlow server running.',
+  'Pesquisa pós-venda enviada para {nome}.': 'Post-sale survey sent to {nome}.',
+  'Venda entregue! Abrir o WhatsApp para enviar a pesquisa de satisfação (válida por 7 dias) para {nome}?': 'Sale delivered! Open WhatsApp to send the satisfaction survey (valid for 7 days) to {nome}?',
+  'Pesquisa respondida: nota {n}/5': 'Survey answered: score {n}/5',
+  'Pesquisa expirou sem resposta': 'Survey expired without an answer',
+  'Pesquisa enviada • aguardando resposta até {d}': 'Survey sent • awaiting answer until {d}',
+  'Reenviar pesquisa': 'Resend survey',
+  'Enviar pesquisa': 'Send survey',
+  'Pesquisa de satisfação com validade de 7 dias': 'Satisfaction survey valid for 7 days',
+  'Pesquisa pós-venda': 'Post-sale survey',
+  'Check-in neutro': 'Neutral check-in',
+  'Neutro': 'Neutral'
 };

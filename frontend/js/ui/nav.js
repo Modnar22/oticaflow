@@ -12,7 +12,6 @@ export function switchView(view, opts = {}) {
   if (!view || !$('#view-' + view)) view = view === 'integrations' ? 'settings' : 'dashboard';
   $$('.view').forEach((v) => v.classList.toggle('active', v.id === 'view-' + view));
   $$('.nav-item').forEach((n) => n.classList.toggle('active', n.dataset.view === view));
-  $('#crumb').textContent = VIEW_LABELS[view] || 'Visão geral';
   if (isMobileLayout()) openMobileSidebar(false);
   if (location.hash.slice(1) !== view) {
     if (push) history.pushState({ view }, '', '#' + view);

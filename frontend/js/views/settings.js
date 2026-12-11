@@ -45,15 +45,12 @@ async function chooseTheme(id) {
   renderFunnel(); renderReports();   // gráficos usam a cor do tema
   toast(t('Tema "{nome}" aplicado', { nome: THEMES.find((th) => th.id === id)?.name || id }));
 }
-/* Botões seletor de idioma: badge (PT/EN/ES) + nome. */
+/* Seletor compacto de idioma (Português / English / Español). */
 function renderLangList() {
-  const wrap = $('#langList');
-  if (!wrap) return;
+  const sel = $('#langSelect');
+  if (!sel) return;
   const active = us().lang || 'pt';
-  wrap.innerHTML = LANGS.map((l) => `<button type="button" class="lang-option" data-lang="${l.id}" aria-pressed="${l.id === active}" title="${esc(l.label)}">
-      <span class="lang-badge">${l.badge}</span>
-      <span><strong>${esc(l.label)}</strong><small>${esc(l.sub)}</small></span>
-    </button>`).join('');
+  sel.innerHTML = LANGS.map((l) => `<option value="${l.id}" ${l.id === active ? 'selected' : ''}>${esc(l.label)}</option>`).join('');
 }
 async function chooseLang(id) {
   const before = us().lang || 'pt';
@@ -119,8 +116,7 @@ export function bindSettings() {
     const btn = e.target.closest('[data-theme]');
     if (btn) chooseTheme(btn.dataset.theme);
   });
-  $('#langList').addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-lang]');
-    if (btn && btn.dataset.lang !== (us().lang || 'pt')) chooseLang(btn.dataset.lang);
+  $('#langSelect').addEventListener('change', (e) => {
+    if (e.target.value !== (us().lang || 'pt')) chooseLang(e.target.value);
   });
 }

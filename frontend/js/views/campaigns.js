@@ -27,13 +27,13 @@ export function campaignDiscount(productId) {
   return openCampaigns().filter((c) => (c.productIds || []).includes(productId)).reduce((m, c) => Math.max(m, c.discountPct || 0), 0);
 }
 
-async function base() {
+export async function publicOrigin() {
   if (publicBase) return publicBase;
   try { publicBase = (await (await fetch('/api/health')).json()).publicUrl || ''; } catch { publicBase = ''; }
   publicBase = publicBase || location.origin;
   return publicBase;
 }
-const linkFor = async (c) => `${await base()}/c/${encodeURIComponent(c.token)}`;
+const linkFor = async (c) => `${await publicOrigin()}/c/${encodeURIComponent(c.token)}`;
 /* Endereço que só existe dentro da loja (este computador ou a rede Wi-Fi). */
 function localOnly(url) {
   const h = new URL(url).hostname;

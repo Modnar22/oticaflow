@@ -9,7 +9,7 @@ export function useStore(s) { store = s; runtime.mode = s.mode; }
 
 const COLLECTION = {
   clients: 'clients', products: 'products', dispatches: 'dispatches', alerts: 'alerts', checkins: 'checkins',
-  referrals: 'referrals', offers: 'offers', spa: 'spa', templates: 'customTemplates', purchases: 'purchases', orders: 'orders', cash: 'cash', campaigns: 'campaigns'
+  referrals: 'referrals', offers: 'offers', spa: 'spa', templates: 'customTemplates', purchases: 'purchases', orders: 'orders', cash: 'cash', campaigns: 'campaigns', surveys: 'surveys'
 };
 const CLIENT_LINKED = ['alerts', 'checkins', 'referrals', 'purchases'];
 
@@ -76,6 +76,7 @@ export const api = {
   orders: entity('orders'),
   cash: entity('cash'),
   campaigns: entity('campaigns'),
+  surveys: entity('surveys'),
 
   /* Configurações do usuário ativo (marca, limite, parâmetros, período do gráfico...). */
   settings: {

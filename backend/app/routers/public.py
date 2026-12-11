@@ -11,16 +11,17 @@ from __future__ import annotations
 
 import html
 import sqlite3
+import time
 from datetime import date
-from urllib.parse import quote
+from urllib.parse import parse_qs, quote
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
-from .. import db
+from .. import audit, db
 from ..providers import phone_digits
 from ..security import get_db
-from ..services import base_url
+from ..services import base_url, insert_entity
 
 router = APIRouter(include_in_schema=False)
 
@@ -125,21 +126,22 @@ footer strong{color:#1c1917;font-size:15px}
 """
 
 
-def _page(title: str, body: str, status: int = 200, meta: str = "") -> HTMLResponse:
+def _page(title: str, body: str, status: int = 200, meta: str = "", csp: str = CSP) -> HTMLResponse:
     doc = (f'<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8">'
            f'<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
            f'<meta name="robots" content="noindex"><meta name="theme-color" content="#faf8f4">'
            f'<title>{E(title)}</title>{meta}<style>{STYLE}</style></head><body>{body}</body></html>')
-    return HTMLResponse(doc, status_code=status, headers={"Content-Security-Policy": CSP, "Cache-Control": "no-store",
+    return HTMLResponse(doc, status_code=status, headers={"Content-Security-Policy": csp, "Cache-Control": "no-store",
                                                            "Referrer-Policy": "no-referrer"})
 
 
 def _shop(conn: sqlite3.Connection, shop_id: str) -> dict:
     row = conn.execute("SELECT name, logo, settings FROM shops WHERE id = ?", (shop_id,)).fetchone()
     if not row:
-        return {"name": "", "logo": "", "address": ""}
+        return {"name": "", "logo": "", "address": "", "whatsapp": ""}
     settings = db.loads(row["settings"])
-    return {"name": row["name"] or "", "logo": row["logo"] or "", "address": settings.get("lgpdAddress") or ""}
+    return {"name": row["name"] or "", "logo": row["logo"] or "", "address": settings.get("lgpdAddress") or "",
+            "whatsapp": settings.get("shopWhatsapp") or ""}
 
 
 def _top(shop: dict) -> str:
@@ -205,7 +207,7 @@ def _card(token: str, pid: str, p: dict, pct: int, filt: str) -> str:
 def campaign_page(token: str, request: Request, conn: sqlite3.Connection = Depends(get_db)) -> HTMLResponse:
     row = _load(conn, token)
     if not row:
-        return _closed({"name": "", "logo": "", "address": ""}, {}, 404, "Campanha não encontrada", "Confira o link que você recebeu.")
+        return _closed({"name": "", "logo": "", "address": "", "whatsapp": ""}, {}, 404, "Campanha não encontrada", "Confira o link que você recebeu.")
     data = db.loads(row["data"])
     shop = _shop(conn, row["shop_id"])
     if not _is_open(data):
@@ -281,3 +283,159 @@ def campaign_click(token: str, product_id: str, conn: sqlite3.Connection = Depen
         data["clicks"] = clicks
         conn.execute("UPDATE campaigns SET data = ? WHERE id = ?", (db.dumps(data), row["id"]))
     return RedirectResponse(f"https://wa.me/{wa}?text={quote(text)}", status_code=303)
+
+
+# ================================================================ pesquisa pós-venda
+"""GET  /p/{token} -> formulário curto (nota, visão, conforto, indicaria, comentário)
+POST /p/{token} -> grava a resposta: vira check-in; resposta ruim ou neutra vira alerta de atendimento."""
+
+SURVEY_CSP = CSP.replace("form-action 'none'", "form-action 'self'")
+SURVEY_STYLE = """
+.sv{max-width:620px;margin:0 auto;padding:22px 16px 40px}
+.sv-head{background:#1c1917;color:#f5efe3;padding:26px 22px 28px;text-align:center}
+.sv-head .eyebrow{color:#e9d9b4}.sv-head h1{font-size:clamp(26px,7vw,36px);line-height:1.15;margin:8px 0 6px}
+.sv-head p{margin:0;color:#d6cdbd;font-size:14.5px}
+.q{background:#fff;border:1px solid #ece7dd;border-radius:18px;padding:18px 16px;margin-bottom:14px}
+.q legend{float:left;width:100%}.q legend+*{clear:both}.q legend,.q .ql{display:block;font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;font-size:18px;margin-bottom:12px;padding:0}
+fieldset.q{min-width:0}
+.q input[type=radio]{position:absolute;opacity:0;pointer-events:none}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opt{flex:1 1 0;min-width:88px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:1.5px solid #d6cfc2;border-radius:14px;padding:10px 6px;cursor:pointer;font-size:13px;text-align:center;color:#1c1917;background:#faf8f4}
+.opt b{font-size:24px;line-height:1.1;font-weight:400}
+.rate{flex-wrap:nowrap;gap:6px}.rate .opt{min-width:0;padding:9px 2px;font-size:12px}
+.q input:checked+.opt{border-color:#1c1917;background:#1c1917;color:#fff}
+.q input:focus-visible+.opt{outline:2px solid #7c5b1f;outline-offset:2px}
+textarea{width:100%;min-height:110px;border:1.5px solid #d6cfc2;border-radius:14px;padding:12px;font:inherit;font-size:15px;background:#faf8f4;resize:vertical}
+.send{width:100%;border:0;border-radius:999px;background:#1c1917;color:#fff;font:inherit;font-weight:700;font-size:16px;padding:15px;cursor:pointer;min-height:50px}
+.err{background:#fef2f2;border:1px solid #fecaca;color:#991b1b;border-radius:12px;padding:10px 12px;margin-bottom:14px;font-size:14px}
+.ok{background:#fff;border:1px solid #ece7dd;border-radius:18px;padding:30px 20px;text-align:center}
+.ok .big{font-size:44px}.ok .btn{display:inline-flex;margin-top:14px;padding:11px 22px}
+.note{color:#57534e;font-size:12.5px;text-align:center;margin-top:12px}
+"""
+RATINGS = [("1", "😞", "Ruim"), ("2", "😕", "Regular"), ("3", "😐", "Ok"), ("4", "🙂", "Boa"), ("5", "😍", "Ótima")]
+QUESTIONS = [
+    ("vision", "Está enxergando bem com o novo produto?", [("sim", "Sim, muito bem"), ("parcial", "Mais ou menos"), ("nao", "Não")]),
+    ("comfort", "Está confortável? (não aperta, não escorrega)", [("sim", "Sim"), ("parcial", "Um pouco desconfortável"), ("nao", "Não")]),
+    ("service", "Como foi o atendimento da loja?", [("otimo", "Ótimo"), ("bom", "Bom"), ("ruim", "Precisa melhorar")]),
+    ("recommend", "Indicaria a loja para um amigo?", [("sim", "Sim"), ("talvez", "Talvez"), ("nao", "Não")]),
+]
+LABELS = {k: dict(opts) for k, _, opts in QUESTIONS}
+SHORT = {"vision": "Visão", "comfort": "Conforto", "service": "Atendimento", "recommend": "Indicaria"}
+
+
+def _load_survey(conn: sqlite3.Connection, token: str):
+    if not token or len(token) > 64:
+        return None
+    return conn.execute("SELECT * FROM surveys WHERE json_extract(data, '$.token') = ?", (token,)).fetchone()
+
+
+def _survey_shell(shop: dict, title: str, sub: str, inner: str) -> str:
+    return (f"<style>{SURVEY_STYLE}</style>" + _top(shop) + f'<section class="sv-head"><div class="eyebrow">Pesquisa de satisfação</div><h1>{E(title)}</h1>'
+            f'<p>{E(sub)}</p></section><main class="sv">{inner}</main>' + _footer(shop))
+
+
+def _survey_msg(shop: dict, status: int, title: str, msg: str, emoji: str = "") -> HTMLResponse:
+    wa = phone_digits(shop.get("whatsapp", ""))
+    link = f'<a class="btn" href="https://wa.me/{wa}" rel="noopener">{WA_ICON} Falar com a loja</a>' if wa else ""
+    inner = f'<div class="ok">{f"<div class=big>{emoji}</div>" if emoji else ""}<p>{E(msg)}</p>{link}</div>'
+    return _page(title, _survey_shell(shop, title, shop["name"], inner), status, csp=SURVEY_CSP)
+
+
+def _survey_form(token: str, shop: dict, first: str, product: str, expires: str, values: dict, error: str = "") -> str:
+    def radios(name: str, opts, cls: str = "") -> str:
+        return "".join(f'<input type="radio" name="{name}" id="{name}{v}" value="{v}"{" checked" if values.get(name) == v else ""}>'
+                       f'<label class="opt{cls}" for="{name}{v}">{label}</label>' for v, label in opts)
+    rating = radios("rating", [(v, f"<b>{emo}</b>{lab}") for v, emo, lab in RATINGS])
+    qs = "".join(f'<fieldset class="q"><legend>{E(q)}</legend><div class="opts">{radios(k, [(v, E(lab)) for v, lab in opts])}</div></fieldset>'
+                 for k, q, opts in QUESTIONS)
+    err = f'<div class="err" role="alert">{E(error)}</div>' if error else ""
+    inner = (f'{err}<form method="post" action="/p/{quote(token)}">'
+             f'<fieldset class="q"><legend>De 1 a 5, como está sua experiência?</legend><div class="opts rate">{rating}</div></fieldset>{qs}'
+             f'<div class="q"><label class="ql" for="comment">Quer contar algo para a loja?</label>'
+             f'<textarea id="comment" name="comment" maxlength="1000" placeholder="Elogio, dúvida ou algo que está incomodando">{E(values.get("comment", ""))}</textarea></div>'
+             f'<button class="send" type="submit">Enviar respostas</button>'
+             f'<p class="note">Leva menos de 1 minuto. Link válido até {_br_date(expires)}.</p></form>')
+    title = f"Olá, {first}!" if first else "Olá!"
+    sub = f"Como está sendo sua experiência com {product}?" if product else "Como está sendo sua experiência com a sua compra?"
+    return _survey_shell(shop, title, sub, inner)
+
+
+def _survey_ctx(conn: sqlite3.Connection, row) -> tuple[dict, dict, str]:
+    data = db.loads(row["data"])
+    shop = _shop(conn, row["shop_id"])
+    crow = conn.execute("SELECT data FROM clients WHERE id = ? AND shop_id = ?", (data.get("clientId"), row["shop_id"])).fetchone()
+    first = (db.loads(crow["data"]).get("name") or "").split(" ")[0] if crow else ""
+    return data, shop, first
+
+
+def _survey_state(conn: sqlite3.Connection, token: str):
+    """Retorna (row, data, shop, first) ou uma página pronta de erro/encerrada."""
+    row = _load_survey(conn, token)
+    if not row:
+        return _survey_msg({"name": "", "logo": "", "address": "", "whatsapp": ""}, 404, "Pesquisa não encontrada",
+                           "Confira o link que você recebeu.")
+    data, shop, first = _survey_ctx(conn, row)
+    if data.get("status") == "respondida":
+        return _survey_msg(shop, 200, "Resposta recebida", "Obrigado! Sua resposta já foi registrada e a loja vai acompanhar.", "💛")
+    if data.get("expiresAt") and data["expiresAt"] < date.today().isoformat():
+        return _survey_msg(shop, 410, "Esta pesquisa expirou", "O prazo de 7 dias terminou. Se algo não estiver bem, fale direto com a loja.")
+    return row, data, shop, first
+
+
+@router.get("/p/{token}", response_class=HTMLResponse)
+def survey_page(token: str, conn: sqlite3.Connection = Depends(get_db)) -> HTMLResponse:
+    st = _survey_state(conn, token)
+    if isinstance(st, HTMLResponse):
+        return st
+    row, data, shop, first = st
+    return _page("Pesquisa de satisfação", _survey_form(token, shop, first, data.get("product", ""), data.get("expiresAt", ""), {}),
+                 csp=SURVEY_CSP)
+
+
+def _sentiment(rating: int, ans: dict) -> str:
+    if rating <= 2 or "nao" in (ans.get("vision"), ans.get("comfort")) or ans.get("service") == "ruim":
+        return "negative"
+    if rating == 3 or "parcial" in (ans.get("vision"), ans.get("comfort")) or ans.get("recommend") == "nao":
+        return "neutral"
+    return "positive"
+
+
+@router.post("/p/{token}", response_class=HTMLResponse)
+async def survey_submit(token: str, request: Request, conn: sqlite3.Connection = Depends(get_db)) -> HTMLResponse:
+    st = _survey_state(conn, token)
+    if isinstance(st, HTMLResponse):
+        return st
+    row, data, shop, first = st
+    raw = (await request.body())[:20_000].decode("utf-8", "replace")
+    form = {k: v[0] for k, v in parse_qs(raw, keep_blank_values=True).items()}
+    values = {"rating": form.get("rating", "")}
+    for k, _, _ in QUESTIONS:
+        values[k] = form.get(k, "") if form.get(k, "") in LABELS[k] else ""
+    values["comment"] = form.get("comment", "").strip()[:1000]
+    if values["rating"] not in {"1", "2", "3", "4", "5"}:
+        page = _survey_form(token, shop, first, data.get("product", ""), data.get("expiresAt", ""), values,
+                            "Escolha uma nota de 1 a 5 para a sua experiência.")
+        return _page("Pesquisa de satisfação", page, 422, csp=SURVEY_CSP)
+    rating = int(values["rating"])
+    answers = {k: values[k] for k, _, _ in QUESTIONS if values[k]}
+    sentiment = _sentiment(rating, answers)
+    parts = [f"Nota {rating}/5"] + [f"{SHORT[k]}: {LABELS[k][v].lower()}" for k, v in answers.items()]
+    summary = "Pesquisa pós-venda — " + " • ".join(parts) + (f" — Comentário: {values['comment']}" if values["comment"] else "")
+    owner = row["owner_user_id"]
+    with db.tx(conn):
+        checkin = insert_entity(conn, "checkins", row["shop_id"], owner, {
+            "clientId": data["clientId"], "sentiment": sentiment, "date": date.today().isoformat(), "value": 0,
+            "note": summary[:2000], "source": "pesquisa", "surveyId": row["id"]})
+        if sentiment != "positive":
+            insert_entity(conn, "alerts", row["shop_id"], owner, {
+                "clientId": data["clientId"], "checkinId": checkin["id"], "message": summary[:160],
+                "ago": "agora", "priority": "alta" if sentiment == "negative" else "media", "source": "Pesquisa pós-venda",
+                "createdAt": int(time.time() * 1000)})
+        data.update(status="respondida", rating=rating, answers=answers, comment=values["comment"], sentiment=sentiment,
+                    answeredAt=db.now_iso(), checkinId=checkin["id"])
+        conn.execute("UPDATE surveys SET data = ?, updated_at = ? WHERE id = ?", (db.dumps(data), db.now_iso(), row["id"]))
+        audit.record(conn, row["shop_id"], owner, "update", "surveys", row["id"],
+                     f"Pesquisa respondida pelo cliente (nota {rating}/5)", user_name="Cliente (link público)")
+    msg = ("Obrigado! Que bom que está tudo certo. Conte com a gente sempre que precisar." if sentiment == "positive"
+           else "Obrigado por avisar! A loja já recebeu sua resposta e vai entrar em contato para resolver.")
+    return _survey_msg(shop, 200, "Resposta enviada", msg, "💛" if sentiment == "positive" else "🤝")

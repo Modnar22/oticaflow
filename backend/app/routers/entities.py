@@ -6,6 +6,7 @@ definidos dinamicamente por entidade (closures) e o FastAPI precisa das anotaç�
 import base64
 import re
 import secrets
+from datetime import date, timedelta
 import sqlite3
 from typing import Optional
 
@@ -244,6 +245,22 @@ def _prepare_campaign(conn: sqlite3.Connection, ctx: Ctx, data: dict, before: di
         data["sent"] = max(int(before.get("sent") or 0), int(data.get("sent") or 0))
 
 
+SURVEY_SERVER_FIELDS = ("token", "expiresAt", "status", "rating", "answers", "comment", "sentiment", "answeredAt", "checkinId")
+
+
+def _prepare_survey(conn: sqlite3.Connection, ctx: Ctx, data: dict, before: dict | None) -> None:
+    """Link secreto válido por 7 dias; respostas só chegam pela página pública."""
+    if data.get("orderId") and not conn.execute("SELECT 1 FROM orders WHERE id = ? AND shop_id = ?",
+                                                (data["orderId"], ctx.shop_id)).fetchone():
+        raise HTTPException(422, "Venda informada (orderId) não existe nesta loja.")
+    if before is None:
+        data.update(token=secrets.token_urlsafe(16), expiresAt=(date.today() + timedelta(days=7)).isoformat(),
+                    status="pendente", rating=0, answers={}, comment="", sentiment="", answeredAt="", checkinId=None)
+    else:
+        for k in SURVEY_SERVER_FIELDS:
+            data[k] = before.get(k, data.get(k))
+
+
 def _check_manual_dispatch(conn: sqlite3.Connection, ctx: Ctx, data: dict) -> None:
     """Envio manual pelo WhatsApp (wa.me): não exige integração, mas respeita automação pausada e limite mensal."""
     aid = automation_id(data.get("automation"))
@@ -294,6 +311,8 @@ def make_entity_routes(table: str) -> None:
                 _prepare_cash(conn, ctx, data, None)
             if table == "campaigns":
                 _prepare_campaign(conn, ctx, data, None)
+            if table == "surveys":
+                _prepare_survey(conn, ctx, data, None)
             item = insert_entity(conn, table, ctx.shop_id, ctx.user_id, data)
             audit.record_entity(conn, ctx.shop_id, ctx.user_id, "create", table, item["id"], after=item)
         if table in CREATE_EVENTS:
@@ -324,6 +343,8 @@ def make_entity_routes(table: str) -> None:
                 _prepare_cash(conn, ctx, merged, before)
             if table == "campaigns":
                 _prepare_campaign(conn, ctx, merged, before)
+            if table == "surveys":
+                _prepare_survey(conn, ctx, merged, before)
             item = update_entity(conn, table, row, merged)
             audit.record_entity(conn, ctx.shop_id, ctx.user_id, "update", table, item_id, before=before, after=item)
         return item

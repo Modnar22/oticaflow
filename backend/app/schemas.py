@@ -211,6 +211,8 @@ class CheckinIn(Base):
     date: IsoDate = Field(default_factory=_today)
     value: Money = 0
     note: Text = ""
+    source: Text = ""  # "pesquisa" quando veio do link de pesquisa pós-venda
+    surveyId: Optional[str] = None
 
 
 class ReferralIn(Base):
@@ -346,6 +348,23 @@ class CashMovement(Base):
     by: Text = ""
 
 
+class SurveyIn(Base):
+    """Pesquisa pós-venda: link público (7 dias) que o cliente responde; a resposta vira check-in e, se ruim, alerta."""
+    clientId: str = Field(min_length=1)
+    orderId: Optional[str] = None
+    product: Text = ""
+    # definidos pelo servidor
+    token: Text = ""
+    expiresAt: IsoDate = ""
+    status: Literal["pendente", "respondida"] = "pendente"
+    rating: Annotated[int, Field(ge=0, le=5)] = 0
+    answers: dict[str, str] = Field(default_factory=dict)
+    comment: Text = ""
+    sentiment: Text = ""
+    answeredAt: Text = ""
+    checkinId: Optional[str] = None
+
+
 class CampaignIn(Base):
     """Campanha de vitrine: produtos com desconto num link público ("Garanta o seu" abre o WhatsApp da loja)."""
     title: Name
@@ -408,6 +427,7 @@ ENTITY_MODELS: dict[str, type[Base]] = {
     "orders": OrderIn,
     "cash": CashIn,
     "campaigns": CampaignIn,
+    "surveys": SurveyIn,
 }
 
 

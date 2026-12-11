@@ -27,7 +27,6 @@ export function applyBrand() {
   const rest = parts.join(' ');
   $('#brandMark').innerHTML = brandMarkup();
   $('#brandWordmark').innerHTML = `${esc(rest)}${rest ? ' ' : ''}<span>${esc(last)}</span>`;
-  $('#brandCrumb').textContent = name;
   $('#couponBrand').textContent = name;
   $('#previewMark').innerHTML = brandMarkup();
   $('#previewName').textContent = name;
@@ -72,23 +71,23 @@ function notificationItems() {
   const alert = activeAlerts()[0];
   if (alert) {
     const c = findClient(alert.clientId);
-    items.push(['i-alert', 'var(--red-soft)', 'var(--red)', `${c?.name || t('Cliente')}: ${alert.message}`, alertAgo(alert)]);
+    items.push(['i-alert', 'var(--red-soft)', 'var(--red)', `${c?.name || t('Cliente')}: ${alert.message}`, alertAgo(alert), 'alerts']);
   }
   const tIso = todayIso();
   const sentToday = messageDispatches().filter((d) => d.date === tIso).length;
-  if (sentToday) items.push(['i-refresh', 'var(--primary-soft)', 'var(--primary)', sentToday === 1 ? t('{n} mensagem enviada hoje.', { n: sentToday }) : t('{n} mensagens enviadas hoje.', { n: sentToday }), t('hoje')]);
+  if (sentToday) items.push(['i-refresh', 'var(--primary-soft)', 'var(--primary)', sentToday === 1 ? t('{n} mensagem enviada hoje.', { n: sentToday }) : t('{n} mensagens enviadas hoje.', { n: sentToday }), t('hoje'), 'automations', '#dispatchHistory']);
   const confirmed = owned(state.spa).filter((s) => s.status === 'Confirmado' && String(s.date) >= tIso).length;
-  if (confirmed) items.push(['i-sparkles', 'var(--green-soft)', 'var(--green)', confirmed === 1 ? t('{n} atendimento confirmado na agenda do Spa.', { n: confirmed }) : t('{n} atendimentos confirmados na agenda do Spa.', { n: confirmed }), t('agenda')]);
+  if (confirmed) items.push(['i-sparkles', 'var(--green-soft)', 'var(--green)', confirmed === 1 ? t('{n} atendimento confirmado na agenda do Spa.', { n: confirmed }) : t('{n} atendimentos confirmados na agenda do Spa.', { n: confirmed }), t('agenda'), 'spa']);
   const { returned } = returnStats();
-  if (returned) items.push(['i-star', 'var(--amber-soft)', 'var(--amber)', returned === 1 ? t('{n} cliente voltou à loja após um lembrete.', { n: returned }) : t('{n} clientes voltaram à loja após um lembrete.', { n: returned }), t('total')]);
+  if (returned) items.push(['i-star', 'var(--amber-soft)', 'var(--amber)', returned === 1 ? t('{n} cliente voltou à loja após um lembrete.', { n: returned }) : t('{n} clientes voltaram à loja após um lembrete.', { n: returned }), t('total'), 'reports']);
   const used = sentThisMonth(), limit = monthlyLimit();
-  if (used >= limit) items.push(['i-alert', 'var(--red-soft)', 'var(--red)', t('Limite mensal de disparos atingido ({usado}/{limite}).', { usado: used, limite: limit }), t('este mês')]);
+  if (used >= limit) items.push(['i-alert', 'var(--red-soft)', 'var(--red)', t('Limite mensal de disparos atingido ({usado}/{limite}).', { usado: used, limite: limit }), t('este mês'), 'settings', '#setMonthlyLimit']);
   return items;
 }
 function notificationSignature(items) { return items.map((i) => i[3]).join('|'); }
 export function renderNotifications() {
   const items = notificationItems();
-  $('#notifList').innerHTML = items.map(([icon, bg, color, text, time]) => `<div class="notif-item"><span class="notif-icon" style="background:${bg};color:${color}"><svg class="icon"><use href="#${icon}"></use></svg></span><div><p>${esc(text)}</p><small>${esc(time)}</small></div></div>`).join('') || `<div style="padding:10px;color:var(--muted-2);font-size:11px">${esc(t('Nenhuma novidade por enquanto.'))}</div>`;
+  $('#notifList').innerHTML = items.map(([icon, bg, color, text, time, view, anchor]) => `<button type="button" class="notif-item" data-notif-view="${view}" data-notif-anchor="${anchor || ''}"><span class="notif-icon" style="background:${bg};color:${color}"><svg class="icon"><use href="#${icon}"></use></svg></span><div><p>${esc(text)}</p><small>${esc(time)}</small></div><svg class="icon notif-go"><use href="#i-chevron-right"></use></svg></button>`).join('') || `<div style="padding:10px;color:var(--muted-2);font-size:11px">${esc(t('Nenhuma novidade por enquanto.'))}</div>`;
   const dot = $('.notif-dot');
   const unread = items.length > 0 && notificationSignature(items) !== (us().notifReadSig || '');
   if (dot) dot.style.display = unread ? '' : 'none';
@@ -149,6 +148,14 @@ function onUserButton(e) {
 
 export function bindShell() {
   $('#notifBtn').addEventListener('click', (e) => { e.stopPropagation(); $('#notifPanel').classList.toggle('open'); });
+  $('#notifList').addEventListener('click', (e) => {
+    const item = e.target.closest('[data-notif-view]');
+    if (!item) return;
+    $('#notifPanel').classList.remove('open');
+    switchView(item.dataset.notifView);
+    const target = item.dataset.notifAnchor && document.querySelector(item.dataset.notifAnchor);
+    if (target) setTimeout(() => target.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
+  });
   document.addEventListener('click', (e) => {
     if (!$('#notifPanel').contains(e.target) && !e.target.closest('#notifBtn')) $('#notifPanel').classList.remove('open');
     if (!e.target.closest('#userMenu')) closeUserMenu();

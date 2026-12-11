@@ -122,7 +122,6 @@
 
     <header class="topbar">
       <button type="button" class="icon-btn menu-btn" id="menuBtn" aria-label="Recolher menu lateral" aria-controls="sidebar" aria-expanded="true"><svg class="icon"><use href="#i-menu"></use></svg></button>
-      <div class="crumb" aria-live="polite"><span id="brandCrumb">ÓticaFlow</span> <span>/</span> <strong id="crumb">Visão geral</strong></div>
       <div class="top-actions">
         <label class="searchbox"><svg class="icon"><use href="#i-search"></use></svg><input type="search" id="globalSearch" placeholder="Buscar cliente, produto..." aria-label="Buscar cliente ou produto" autocomplete="off" /></label>
         <button class="icon-btn bell-btn" id="notifBtn" aria-label="Notificações"><svg class="icon"><use href="#i-bell"></use></svg><span class="notif-dot"></span></button>
@@ -441,7 +440,7 @@
           </div>
         </div>
 
-        <div class="card table-card">
+        <div class="card table-card" id="dispatchHistory">
           <div class="card-head"><div><h3>Histórico de disparos</h3><p>Últimas mensagens enviadas automaticamente</p></div><span class="badge badge-info" id="dispatchCount">—</span></div>
           <div class="table-scroll"><table class="data-table"><thead><tr><th>Cliente</th><th>Automação</th><th>Canal</th><th>Quando</th><th>Resultado</th><th>Status</th></tr></thead><tbody id="dispatchBody"></tbody></table></div>
         </div>
@@ -561,11 +560,7 @@
             <div class="card-head"><div><h3>Tema de cores</h3><p>Fonte, fundo e cor principal harmonizados — escolha a cara da sua empresa</p></div></div>
             <div class="theme-list" id="themeList"></div>
             <p class="limit-info">O tema é aplicado imediatamente e salvo para este perfil.</p>
-          </div>
-          <div class="card settings-card">
-            <div class="card-head"><div><h3>Idioma</h3><p>Idioma de todo o sistema — português, inglês ou espanhol</p></div></div>
-            <div class="lang-list" id="langList"></div>
-            <p class="limit-info">O idioma é aplicado imediatamente e salvo para este perfil.</p>
+            <label class="lang-row"><span>Idioma do sistema</span><select id="langSelect" aria-label="Idioma do sistema"></select></label>
           </div>
           <div class="card settings-card">
             <div class="card-head"><div><h3>Identidade visual</h3><p>Nome e logotipo exibidos no sistema e nas mensagens</p></div></div>
@@ -711,6 +706,7 @@
     <div class="modal-head"><div><span class="eyebrow">ORDEM DE SERVIÇO</span><h2 id="orderDetailTitle">OS</h2><p id="orderDetailSub">—</p></div><button class="icon-btn" data-close-modal aria-label="Fechar janela"><svg class="icon"><use href="#i-x"></use></svg></button></div>
     <div class="modal-body">
       <div class="order-steps" id="orderSteps"></div>
+      <p class="order-survey-status" id="orderSurveyStatus" hidden></p>
       <div class="order-detail-grid">
         <div><h3 class="section-title">Itens</h3><div id="orderDetailItems"></div><div class="order-totals" id="orderDetailTotals"></div></div>
         <div><h3 class="section-title">Pagamentos</h3><div id="orderDetailPayments"></div>
@@ -724,7 +720,7 @@
       </div>
       <p class="order-notes" id="orderDetailNotes" hidden></p>
       <div class="modal-foot modal-foot-split">
-        <div><button type="button" class="btn btn-ghost danger" id="orderCancel"><svg class="icon"><use href="#i-x"></use></svg> Cancelar venda</button><button type="button" class="btn btn-ghost" id="orderEdit"><svg class="icon"><use href="#i-edit"></use></svg> Editar venda</button><button type="button" class="btn btn-ghost" id="orderPrint"><svg class="icon"><use href="#i-download"></use></svg> Imprimir OS</button><button type="button" class="btn btn-ghost" id="orderReceipt"><svg class="icon"><use href="#i-check-circle"></use></svg> Recibo e garantia</button><button type="button" class="btn btn-wa-ghost" id="orderReceiptWa"><svg class="icon"><use href="#i-whatsapp"></use></svg> Enviar recibo</button><button type="button" class="btn btn-wa-ghost" id="orderNotify"><svg class="icon"><use href="#i-whatsapp"></use></svg> Avisar cliente</button></div>
+        <div><button type="button" class="btn btn-ghost danger" id="orderCancel"><svg class="icon"><use href="#i-x"></use></svg> Cancelar venda</button><button type="button" class="btn btn-ghost" id="orderEdit"><svg class="icon"><use href="#i-edit"></use></svg> Editar venda</button><button type="button" class="btn btn-ghost" id="orderPrint"><svg class="icon"><use href="#i-download"></use></svg> Imprimir OS</button><button type="button" class="btn btn-ghost" id="orderReceipt"><svg class="icon"><use href="#i-check-circle"></use></svg> Recibo e garantia</button><button type="button" class="btn btn-wa-ghost" id="orderReceiptWa"><svg class="icon"><use href="#i-whatsapp"></use></svg> Enviar recibo</button><button type="button" class="btn btn-wa-ghost" id="orderSurvey" hidden title="Pesquisa de satisfação com validade de 7 dias"></button><button type="button" class="btn btn-wa-ghost" id="orderNotify"><svg class="icon"><use href="#i-whatsapp"></use></svg> Avisar cliente</button></div>
         <div><button type="button" class="btn btn-primary" id="orderAdvance"><svg class="icon"><use href="#i-chevron-right"></use></svg> Avançar etapa</button></div>
       </div>
     </div>
@@ -837,7 +833,7 @@
     <form id="checkinForm" class="modal-body">
       <div class="form-grid">
         <label class="field"><span>Cliente *</span><select name="clientId" id="checkinClientSelect" required></select></label>
-        <label class="field"><span>Sentimento</span><select name="sentiment"><option value="positive">Positivo</option><option value="negative">Negativo</option></select></label>
+        <label class="field"><span>Sentimento</span><select name="sentiment"><option value="positive">Positivo</option><option value="neutral">Neutro</option><option value="negative">Negativo</option></select></label>
         <label class="field"><span>Estorno evitado (R$)</span><input name="value" type="number" min="0" step="0.01" /></label>
         <label class="field"><span>Data</span><input name="date" type="date" /></label>
         <label class="field" style="grid-column:1/-1"><span>Observação</span><textarea name="note" rows="2"></textarea></label>

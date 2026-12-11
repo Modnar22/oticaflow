@@ -4,7 +4,7 @@ import { STATE_VERSION, defaultUserSettings, normalizeProduct } from './seed.js'
 import { runtime, setState, state } from './state.js';
 
 const PATHS = { templates: 'templates' };
-const COLLECTIONS = ['clients', 'products', 'dispatches', 'alerts', 'checkins', 'referrals', 'offers', 'spa', 'templates', 'purchases', 'orders', 'cash', 'campaigns'];
+const COLLECTIONS = ['clients', 'products', 'dispatches', 'alerts', 'checkins', 'referrals', 'offers', 'spa', 'templates', 'purchases', 'orders', 'cash', 'campaigns', 'surveys'];
 const DISPATCH_STATUS = { sent: 'enviado', queued: 'na fila', delivered: 'entregue', read: 'lido', failed: 'falhou', paid: 'pago' };
 const SERVER_FIELDS = ['id', 'ownerUserId', 'createdAt', 'updatedAt'];
 
@@ -95,6 +95,12 @@ async function loadAll(user) {
   COLLECTIONS.forEach((n, i) => { s[n === 'templates' ? 'customTemplates' : n] = (lists[i] || []).map((r) => normalize(n, r)); });
   setState(s);
   return s;
+}
+
+/* Recarrega só algumas coleções (ex.: respostas de pesquisa que chegaram pelo link público). */
+export async function refreshCollections(names) {
+  const lists = await Promise.all(names.map((n) => http(pathOf(n))));
+  names.forEach((n, i) => { state[n === 'templates' ? 'customTemplates' : n] = (lists[i] || []).map((r) => normalize(n, r)); });
 }
 
 export const httpStore = {

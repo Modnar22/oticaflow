@@ -9,7 +9,7 @@ import { applyLocalOrderEffects, prepareLocalOrder } from '../domain/orders.js';
 
 const userName = () => (state.users || []).find((u) => u.id === state.currentUserId)?.name || '';
 
-const PREFIX = { clients: 'c', products: 'p-', dispatches: 'd', alerts: 'a', checkins: 'k', referrals: 'r', offers: 'o', spa: 's', templates: 't', purchases: 'b', orders: 'os', cash: 'cx', campaigns: 'cp' };
+const PREFIX = { clients: 'c', products: 'p-', dispatches: 'd', alerts: 'a', checkins: 'k', referrals: 'r', offers: 'o', spa: 's', templates: 't', purchases: 'b', orders: 'os', cash: 'cx', campaigns: 'cp', surveys: 'sv' };
 const KEY = { templates: 'customTemplates' };
 const notAvailable = () => Promise.reject(new Error('Disponível apenas com o servidor do ÓticaFlow.'));
 
