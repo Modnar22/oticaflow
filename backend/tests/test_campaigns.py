@@ -23,7 +23,12 @@ def test_campaign_public_page_and_click(client, app):
         assert page.status_code == 200 and "Black Friday" in page.text
         assert "R$ 400,00" in page.text and "R$ 500,00" in page.text and "20% de desconto" in page.text
         assert "Metal &lt;b&gt;leve&lt;/b&gt;" in page.text  # texto escapado
-        assert "Content-Security-Policy" in page.headers
+        assert "Content-Security-Policy" in page.headers and "<script" not in page.text
+        assert "Economize R$ 100,00" in page.text and "Seleção da campanha" in page.text and "2 modelos" in page.text
+        assert 'property="og:title" content="Black Friday — 20% de desconto"' in page.text
+        assert 'og:image" content="http://testserver/assets/frame-silver.jpg"' in page.text
+        assert '<label class="chip" for="f1">Óculos de grau</label>' in page.text  # filtro por categoria
+        assert "https://wa.me/5511987654321?text=" in page.text  # barra "Falar com a loja"
         r = anon.get(f"/c/{camp['token']}/quero/{frame['id']}", follow_redirects=False)
         assert r.status_code == 303
         loc = unquote(r.headers["location"])
@@ -43,7 +48,8 @@ def test_campaign_public_page_and_click(client, app):
 def test_campaign_closed_and_validation(client, app):
     camp, frame, _ = make_campaign(client, validUntil=(date.today() - timedelta(days=1)).isoformat())
     with TestClient(app) as anon:
-        assert anon.get(f"/c/{camp['token']}").status_code == 410
+        closed = anon.get(f"/c/{camp['token']}")
+        assert closed.status_code == 410 and "Esta campanha foi encerrada" in closed.text and "Falar com a loja" in closed.text
     assert client.post("/api/campaigns", json={"title": "X", "discountPct": 95, "productIds": [frame["id"]], "whatsapp": "11987654321"}).status_code == 422
     assert client.post("/api/campaigns", json={"title": "X", "discountPct": 10, "productIds": ["nao-existe"], "whatsapp": "11987654321"}).status_code == 422
     assert client.post("/api/campaigns", json={"title": "X", "discountPct": 10, "productIds": [frame["id"]], "whatsapp": ""}).status_code == 422

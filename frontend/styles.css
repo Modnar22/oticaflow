@@ -9,9 +9,9 @@
   --line: #e7ecf3;
   --line-strong: #d9e1ec;
   --ink: #0f172a;
-  --ink-2: #334155;
-  --muted: #475569;
-  --muted-2: #5b6b80;
+  --ink-2: #0f172a;
+  --muted: #0f172a;
+  --muted-2: #0f172a;
   --primary: #2563eb;
   --primary-dark: #1d4ed8;
   --primary-soft: #eff5ff;
@@ -141,7 +141,7 @@ h1, h2, h3, h4, p { margin: 0; }
 .searchbox { display: flex; align-items: center; gap: 9px; height: 38px; width: 260px; padding: 0 12px; border: 1px solid var(--line); background: var(--surface-2); border-radius: 9px; color: var(--muted-2); transition: .2s; }
 .searchbox:focus-within { border-color: rgba(var(--primary-rgb), .35); background: #fff; box-shadow: 0 0 0 3px rgba(var(--primary-rgb), .09); }
 .searchbox input { border: 0; outline: 0; background: transparent; width: 100%; font-size: 12.5px; color: var(--ink); }
-.searchbox input::placeholder { color: var(--muted-2); }
+.searchbox input::placeholder { color: #8a94a6; }
 .icon-btn { width: 38px; height: 38px; display: grid; place-items: center; border: 1px solid var(--line); background: #fff; border-radius: 9px; color: var(--ink-2); transition: .18s; position: relative; }
 .icon-btn:hover { border-color: #bfd4ff; color: var(--primary); background: var(--primary-soft); }
 .notif-dot { position: absolute; width: 7px; height: 7px; border-radius: 50%; background: var(--red); top: 8px; right: 8px; border: 1.5px solid #fff; }
@@ -324,7 +324,7 @@ h1, h2, h3, h4, p { margin: 0; }
 .alert-mini-body { flex: 1; min-width: 0; }
 .alert-mini-body strong { font-size: 11px; display: block; }
 .alert-mini-body p { font-size: 10px; color: #b91c1c; margin-top: 1px; }
-.alert-mini-body small { font-size: 10px; color: #f87171; }
+.alert-mini-body small { font-size: 11px; color: #b91c1c; }
 .alert-mini button { align-self: center; background: #fff; border: 1px solid #fecaca; color: #b91c1c; border-radius: 7px; padding: 5px 8px; font-size: 10px; font-weight: 800; }
 
 /* ---------- Carousel ---------- */
@@ -1041,3 +1041,6 @@ body.auth-locked .app-shell { visibility: hidden; }
 .camp-client:last-child { border-bottom: 0; }
 .camp-client small { display: block; color: var(--muted); font-size: 11px; }
 .camp-client-act { display: flex; align-items: center; gap: 8px; flex: none; }
+
+/* Exemplo dentro dos campos fica claro: o texto digitado é que fica preto. */
+input::placeholder, textarea::placeholder { color: #8a94a6; opacity: 1; }

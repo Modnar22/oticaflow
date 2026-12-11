@@ -350,7 +350,7 @@ function printReceipt(o) {
   const shop = [s.lgpdCnpj ? `CNPJ ${esc(s.lgpdCnpj)}` : '', s.lgpdAddress ? esc(s.lgpdAddress) : ''].filter(Boolean).join(' • ');
   win.document.write(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Recibo OS ${esc(o.number)}</title><style>
     body{font:12px/1.5 system-ui,sans-serif;color:#0f172a;max-width:760px;margin:24px auto;padding:0 16px}header{display:flex;justify-content:space-between;border-bottom:2px solid #0f172a;padding-bottom:8px;margin-bottom:12px}
-    h1{font-size:18px;margin:0}h2{font-size:14px;margin:18px 0 6px}.muted{color:#64748b}table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #e2e8f0;padding:5px 6px;text-align:left}th{background:#f8fafc}.r{text-align:right}
+    h1{font-size:18px;margin:0}h2{font-size:14px;margin:18px 0 6px}.muted{color:#0f172a}table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #e2e8f0;padding:5px 6px;text-align:left}th{background:#f8fafc}.r{text-align:right}
     .tot{text-align:right;margin-top:6px}.box{border:1px solid #cbd5e1;border-radius:8px;padding:10px 14px}.sign{display:flex;gap:40px;margin-top:40px}.sign div{flex:1;border-top:1px solid #0f172a;padding-top:4px;text-align:center}
     @media print{body{margin:0}}</style></head><body>
     <header><div><h1>${esc(currentBrand())}</h1><div class="muted">${shop}</div></div><div class="r"><b>RECIBO — OS nº ${esc(o.number)}</b><div class="muted">${brDate(o.date)}</div></div></header>
@@ -399,8 +399,8 @@ function printOrder() {
     <p class="sign">Assinatura do cliente: ______________________________________</p></section>`;
   w.document.write(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>OS ${esc(o.number)}</title><style>
     body{font:12px/1.45 system-ui,sans-serif;color:#0f172a;margin:24px}section{border:1px solid #cbd5e1;border-radius:8px;padding:16px;margin-bottom:22px;page-break-inside:avoid}
-    header{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:1px solid #e2e8f0;margin-bottom:8px}h1{font-size:18px;margin:0}header p{margin:2px 0 8px;color:#64748b}
-    .os{font-size:16px;font-weight:700;text-align:right}.os small{display:block;font-size:11px;font-weight:400;color:#64748b}p{margin:4px 0}
+    header{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:1px solid #e2e8f0;margin-bottom:8px}h1{font-size:18px;margin:0}header p{margin:2px 0 8px;color:#0f172a}
+    .os{font-size:16px;font-weight:700;text-align:right}.os small{display:block;font-size:11px;font-weight:400;color:#0f172a}p{margin:4px 0}
     table{width:100%;border-collapse:collapse;margin:8px 0}th,td{border-bottom:1px solid #e2e8f0;padding:4px 6px;text-align:left}th{background:#f8fafc}.r{text-align:right}
     .tot{text-align:right}.sign{margin-top:22px}@media print{body{margin:0}}</style></head><body>${via('Via do cliente')}${via('Via da loja')}<script>window.onload=()=>window.print()<\/script></body></html>`);
   w.document.close();
